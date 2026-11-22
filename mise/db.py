@@ -1,0 +1,90 @@
+"""SQLite storage. One file, one connection, guarded by a lock.
+
+Mise is a two-person app; a single serialized connection is plenty and keeps
+every stock change and its event log entry in one transaction.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+MIGRATIONS: list[str] = [
+    # 1: phase 2 schema
+    """
+    CREATE TABLE food_settings (
+        food_id TEXT PRIMARY KEY,           -- Mealie food id
+        food_name TEXT NOT NULL DEFAULT '', -- cached for display; Mealie owns the name
+        tracking TEXT NOT NULL DEFAULT 'presence'
+            CHECK (tracking IN ('quantity', 'presence', 'staple')),
+        base_unit TEXT NOT NULL DEFAULT 'piece' CHECK (base_unit IN ('g', 'ml', 'piece')),
+        grams_per_cup REAL,
+        grams_per_piece REAL,
+        unit_overrides TEXT,                -- JSON {"can": 400}
+        package_amount REAL,                -- usual package, in base unit
+        package_label TEXT,                 -- "2 lb bag"
+        min_amount REAL,                    -- low-stock minimum (phase 3)
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    CREATE TABLE stock_item (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        food_id TEXT NOT NULL,
+        quantity REAL,                      -- base unit; NULL for have/don't foods
+        location TEXT,
+        use_by TEXT,
+        opened INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    CREATE INDEX stock_item_food ON stock_item (food_id);
+
+    CREATE TABLE event (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        user TEXT NOT NULL,
+        kind TEXT NOT NULL,                 -- add, use, set, have, settings, cooked, bought, undo
+        summary TEXT NOT NULL,
+        changes TEXT NOT NULL DEFAULT '[]', -- JSON [{row_id, before, after}]
+        undoes INTEGER REFERENCES event (id),
+        undone_by INTEGER REFERENCES event (id)
+    );
+    """,
+]
+
+
+class Database:
+    def __init__(self, path: str):
+        if path != ":memory:":
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        if path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode = WAL")
+        self.lock = threading.RLock()
+        self._migrate()
+
+    def _migrate(self) -> None:
+        with self.lock:
+            version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+            for i, sql in enumerate(MIGRATIONS[version:], start=version + 1):
+                self.conn.executescript("BEGIN;" + sql + f"PRAGMA user_version = {i}; COMMIT;")
+
+    @contextmanager
+    def tx(self) -> Iterator[sqlite3.Connection]:
+        with self.lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.conn
+            except BaseException:
+                self.conn.execute("ROLLBACK")
+                raise
+            else:
+                self.conn.execute("COMMIT")
+
+    def query(self, sql: str, params: tuple | dict = ()) -> list[sqlite3.Row]:
+        with self.lock:
+            return self.conn.execute(sql, params).fetchall()
