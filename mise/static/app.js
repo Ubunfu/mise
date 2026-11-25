@@ -104,6 +104,7 @@ let searchTimer;
 async function renderPantry(q = "") {
   $("#title").textContent = "Pantry";
   view.innerHTML = `
+    <div id="banners"></div>
     <div class="search"><input id="q" type="search" placeholder="Search or add a food" value="${esc(q)}"></div>
     <div id="foods"><p class="empty">Loading…</p></div>`;
   const input = $("#q");
@@ -111,7 +112,62 @@ async function renderPantry(q = "") {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadFoods(input.value.trim()), 250);
   });
+  loadBanners();
   await loadFoods(q);
+}
+
+// "Taken out for …" after I Made This, and the put-away tray.
+async function loadBanners() {
+  const box = $("#banners");
+  if (!box) return;
+  try {
+    const [{ cooked }, { items }] = await Promise.all([api("/api/cooked/recent"), api("/api/put-away")]);
+    const html = [];
+    if (items.length) {
+      const n = items.length;
+      html.push(`<div class="banner card"><div class="grow"><b>${n} item${n === 1 ? "" : "s"} to put away</b>
+        <div class="sub">From the shopping list. Unconfirmed items go in on their own after a day.</div></div>
+        <button class="small" id="review">Review</button></div>`);
+    }
+    for (const c of cooked) {
+      html.push(`<div class="banner card"><div class="grow"><b>Taken out for ${esc(c.recipe_name)}</b>
+        <div class="sub">${esc(c.detail)} · ${esc(c.user)} · ${ago(c.ts)}</div></div>
+        <button class="ghost small" data-undo="${c.event_id}">Undo</button></div>`);
+    }
+    box.innerHTML = html.join("");
+    $("#review", box)?.addEventListener("click", () => openPutAway(items));
+    box.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => undo(b.dataset.undo)));
+  } catch { box.innerHTML = ""; }
+}
+
+function openPutAway(items) {
+  openSheet(`
+    <h2>Put away</h2>
+    <p class="muted">Fix any amount that's wrong, then tap Done. Leave an amount blank to use the suggestion.</p>
+    <ul class="list card">${items.map((it) => `
+      <li data-item="${esc(it.item_id)}"><div class="grow">
+        <div class="name">${esc(it.food_name || it.display)}</div>
+        ${it.tracking === "quantity"
+          ? `<input class="amt" placeholder="${esc(it.suggested_text || "how much?")}" ${it.needs_amount ? "required" : ""}>`
+          : `<div class="sub">Mark as on hand</div>`}
+      </div>
+      <label class="skip"><input type="checkbox" class="skipbox"> Skip</label></li>`).join("")}
+    </ul>
+    <div class="row-actions"><button id="putDone">Done</button></div>`, (el) => {
+    $("#putDone", el).addEventListener("click", async () => {
+      const choices = [...el.querySelectorAll("[data-item]")].map((li) => ({
+        item_id: li.dataset.item,
+        amount_text: $(".amt", li)?.value.trim() || null,
+        skip: $(".skipbox", li).checked,
+      }));
+      try {
+        const { event } = await api("/api/put-away", { method: "POST", body: { items: choices } });
+        closeSheet();
+        if (event) toast(event.summary, event);
+        render();
+      } catch (err) { toast(err.message); }
+    });
+  });
 }
 
 async function loadFoods(q) {
@@ -296,12 +352,25 @@ async function renderCheck(slug, servings) {
       ${c.servings ? `<span class="servings">Servings <input id="srv" type="number" min="1" step="1" inputmode="numeric" value="${c.servings}"></span>` : ""}
     </div>
     <ul class="list card">${c.lines.map(lineRow).join("")}</ul>
-    ${short ? `<div class="row-actions"><button id="shortfall">Add ${short} to shopping list</button></div>` : ""}
+    <div class="row-actions">
+      ${short ? `<button id="shortfall">Add ${short} to shopping list</button>` : ""}
+      <button class="ghost" id="madeit">We made this</button>
+    </div>
+    <p class="muted" style="font-size:.85rem">Tapping “I Made This” in Mealie does the same within a minute.</p>
   `;
   $("#back").addEventListener("click", () => { state.recipe = null; renderRecipes(); });
   $("#srv")?.addEventListener("change", (e) => renderCheck(slug, Number(e.target.value) || undefined));
   view.querySelectorAll("[data-food]").forEach((el) => el.addEventListener("click", () => openFood(el.dataset.food)));
   $("#shortfall")?.addEventListener("click", () => addShortfall(slug, c.servings));
+  $("#madeit").addEventListener("click", async () => {
+    try {
+      const res = await api(`/api/recipes/${encodeURIComponent(slug)}/cooked`, {
+        method: "POST", body: { servings: c.servings || null },
+      });
+      toast(res.event.summary, res.event);
+      renderCheck(slug, c.servings);
+    } catch (err) { toast(err.message); }
+  });
 }
 
 function lineRow(l) {

@@ -9,6 +9,7 @@ writes, and records their name in the activity feed.
 import hashlib
 import logging
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -17,11 +18,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import putaway
 from .check import check_recipe, shortfall_items
+from .cooking import deduct_recipe, recent_cooked
 from .config import Settings, get_settings
 from .db import Database
 from .mealie import MealieClient, MealieError
 from .stock import FoodSettings, StockError, StockService
+from .sync import Syncer
 from .units import convert_natural, parse_amount
 
 STATIC = Path(__file__).parent / "static"
@@ -66,6 +70,16 @@ class SettingsBody(BaseModel):
     min_amount: float | None = None
 
 
+class PutAwayChoice(BaseModel):
+    item_id: str
+    amount_text: str | None = None
+    skip: bool = False
+
+
+class PutAwayBody(BaseModel):
+    items: list[PutAwayChoice]
+
+
 class ShortfallBody(BaseModel):
     servings: float | None = None
     shopping_list_id: str | None = None
@@ -75,6 +89,7 @@ def create_app(
     settings: Settings | None = None,
     db: Database | None = None,
     mealie: MealieClient | None = None,
+    start_sync: bool | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings.db_path)
@@ -84,9 +99,21 @@ def create_app(
         mealie = MealieClient(settings.mealie_url, settings.mealie_token, verify=settings.mealie_verify)
     stock = StockService(db)
     sessions: dict[str, tuple[float, User]] = {}
+    syncer = Syncer(stock, mealie, interval=settings.poll_seconds or 60)
+    if start_sync is None:
+        start_sync = bool(settings.mealie_token) and settings.poll_seconds > 0
+        if not settings.mealie_token:
+            log.warning("MEALIE_TOKEN isn't set, so Mise won't notice “I Made This” or checked-off items")
 
-    app = FastAPI(title="Mise", version="0.1.0")
-    app.state.db, app.state.stock, app.state.mealie = db, stock, mealie
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if start_sync:
+            syncer.start()
+        yield
+        syncer.stop()
+
+    app = FastAPI(title="Mise", version="0.2.0", lifespan=lifespan)
+    app.state.db, app.state.stock, app.state.mealie, app.state.syncer = db, stock, mealie, syncer
 
     @app.exception_handler(StockError)
     def _stock_error(_: Request, exc: StockError):
@@ -120,6 +147,9 @@ def create_app(
             token=token,
         )
         sessions[key] = (time.monotonic() + settings.session_cache_seconds, user)
+        # Remember names so "I Made This" deductions say who cooked.
+        with db.tx() as conn:
+            conn.execute("INSERT OR REPLACE INTO person (id, name) VALUES (?, ?)", (user.id, user.name))
         return user
 
     UserDep = Annotated[User, Depends(current_user)]
@@ -130,19 +160,7 @@ def create_app(
     # ---- helpers ---------------------------------------------------------
 
     def amount_in_base(food_id: str, food_name: str, amount: float | None, text: str | None) -> float | None:
-        if text:
-            parsed = parse_amount(text)
-            if parsed is None:
-                raise StockError(f"couldn't read the amount “{text}”; try something like 2 lb, 500 g or 3")
-            value, kind = parsed
-            s = stock.settings(food_id, food_name)
-            converted = convert_natural(value, kind, s.conversions)
-            if converted is None:
-                raise StockError(
-                    f"{food_name or 'this food'} is counted in {s.base_unit}; add its grams per cup or piece to use {text}"
-                )
-            return converted
-        return amount
+        return stock.amount_from_text(food_id, food_name, text) if text else amount
 
     def food_name(user: User, food_id: str) -> str:
         s = stock.settings(food_id)
@@ -304,6 +322,44 @@ def create_app(
             "items": [i.get("display") or "" for i in created + updated],
             "message": f"Added {len(names)} item{'s' if len(names) != 1 else ''} to the shopping list",
         }
+
+    # ---- cooking and put-away (phase 3) ------------------------------------
+
+    @app.post("/api/recipes/{slug}/cooked")
+    def cooked(user: UserDep, slug: str, body: ShortfallBody) -> dict:
+        """Take a recipe's ingredients out by hand, e.g. for something not logged in Mealie."""
+        recipe = as_user(user).recipe(slug)
+        return deduct_recipe(stock, recipe, user.name, servings=body.servings)
+
+    @app.get("/api/cooked/recent")
+    def cooked_recent(user: UserDep) -> dict:
+        return {"cooked": recent_cooked(stock)}
+
+    @app.get("/api/put-away")
+    def put_away_list(user: UserDep) -> dict:
+        return {"items": putaway.pending(stock), "auto_hours": putaway.AUTO_APPLY_HOURS}
+
+    @app.post("/api/put-away")
+    def put_away_confirm(user: UserDep, body: PutAwayBody) -> dict:
+        event = putaway.apply(stock, user.name, [c.model_dump() for c in body.items])
+        return {"event": event, "items": putaway.pending(stock)}
+
+    @app.post("/api/sync")
+    def sync_now(user: UserDep) -> dict:
+        result = syncer.run_once()
+        if syncer.last_error:
+            raise HTTPException(502, syncer.last_error)
+        return result
+
+    @app.get("/api/sync/status")
+    def sync_status(user: UserDep) -> dict:
+        return {"running": start_sync, "last_error": syncer.last_error, "interval": syncer.interval}
+
+    @app.post("/api/hooks/mealie", include_in_schema=False)
+    async def mealie_hook(request: Request) -> dict:
+        """Target for a Mealie JSON notifier. The body is ignored; it only triggers a check now."""
+        syncer.poke()
+        return {"ok": True}
 
     @app.get("/api/activity")
     def activity(user: UserDep, before: int | None = None, limit: Annotated[int, Query(le=200)] = 50) -> dict:

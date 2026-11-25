@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .db import Database
-from .units import BaseUnit, FoodConversions, convert_natural, defaults_for, format_amount
+from .units import BaseUnit, FoodConversions, convert_natural, defaults_for, format_amount, parse_amount
 
 TRACKING = ("quantity", "presence", "staple")
 
@@ -311,6 +311,40 @@ class StockService:
                 else:
                     rec.insert(food_id, diff)
             return self._log(conn, user, "set", f"Counted {name}: {format_amount(amount, s.base_unit)}", rec.changes)
+
+    def apply_batch(self, user: str, kind: str, summary: str, adds=(), takes=(), presents=()) -> dict:
+        """Several changes as ONE event, so one Undo reverses all of them.
+
+        adds: (food_id, amount_in_base) packages to add to quantity foods
+        takes: (food_id, amount_in_base) to remove from quantity foods; takes what's there if short
+        presents: food_ids to mark as on hand (have/don't foods)
+        """
+        with self.db.tx() as conn:
+            rec = _Recorder(conn)
+            for food_id, amount in adds:
+                if amount and amount > EPS:
+                    rec.insert(food_id, amount)
+            for food_id, amount in takes:
+                if amount and amount > EPS:
+                    self._take(rec, conn, food_id, amount)
+            for food_id in presents:
+                if not conn.execute("SELECT 1 FROM stock_item WHERE food_id = ?", (food_id,)).fetchone():
+                    rec.insert(food_id, None)
+            return self._log(conn, user, kind, summary, rec.changes)
+
+    def amount_from_text(self, food_id: str, food_name: str, text: str) -> float:
+        """A typed amount ("2 lb", "500 g", "3") in this food's base unit."""
+        parsed = parse_amount(text)
+        if parsed is None:
+            raise StockError(f"couldn't read the amount “{text}”; try something like 2 lb, 500 g or 3")
+        value, kind = parsed
+        s = self.settings(food_id, food_name)
+        converted = convert_natural(value, kind, s.conversions)
+        if converted is None:
+            raise StockError(
+                f"{food_name or 'this food'} is counted in {s.base_unit}; add its grams per cup or piece to use {text}"
+            )
+        return converted
 
     def _take(self, rec: _Recorder, conn, food_id: str, amount: float) -> float:
         """Remove ``amount`` from rows, soonest use-by (then oldest) first. Returns what couldn't be taken."""

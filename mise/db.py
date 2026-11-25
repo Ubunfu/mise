@@ -52,6 +52,45 @@ MIGRATIONS: list[str] = [
         undone_by INTEGER REFERENCES event (id)
     );
     """,
+    # 2: phase 3, cooking and put-away
+    """
+    CREATE TABLE person (
+        id TEXT PRIMARY KEY,                -- Mealie user id
+        name TEXT NOT NULL
+    );
+
+    CREATE TABLE sync_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+
+    -- One row per Mealie "I Made This" timeline event Mise has handled.
+    CREATE TABLE cooked (
+        timeline_event_id TEXT PRIMARY KEY,
+        recipe_id TEXT NOT NULL,
+        recipe_name TEXT NOT NULL DEFAULT '',
+        user TEXT NOT NULL,
+        event_id INTEGER REFERENCES event (id),  -- the stock change, for Undo
+        detail TEXT NOT NULL DEFAULT '',          -- what was taken out, for display
+        ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+
+    -- Shopping-list items checked off in Mealie, waiting to be put away.
+    CREATE TABLE put_away (
+        item_id TEXT PRIMARY KEY,           -- Mealie shopping list item id
+        list_id TEXT,
+        food_id TEXT,
+        food_name TEXT NOT NULL DEFAULT '',
+        display TEXT NOT NULL DEFAULT '',
+        suggested_amount REAL,              -- base unit; NULL for have/don't foods or unknown
+        suggested_text TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending'
+            CHECK (status IN ('pending', 'applied', 'skipped', 'ignored')),
+        seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        event_id INTEGER REFERENCES event (id)
+    );
+    CREATE INDEX put_away_status ON put_away (status);
+    """,
 ]
 
 
