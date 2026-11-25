@@ -60,6 +60,9 @@ class FakeMealie:
         self.lists = [{"id": str(uuid.uuid4()), "name": "Groceries"}]
         self.posted: list = []
         self.foods = [FLOUR, BUTTER, EGGS, SALT, TOMATOES, CUMIN]
+        self.timeline: list[dict] = []
+        self.items: list[dict] = []
+        self.household_id = "hh-1"
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "")[7:]
@@ -67,7 +70,17 @@ class FakeMealie:
             return httpx.Response(401, json={"detail": "bad token"})
         path = request.url.path.removeprefix("/api")
         if path == "/users/self":
-            return httpx.Response(200, json=self.tokens[token])
+            me = dict(self.tokens.get(token, {"id": "svc", "fullName": "Mise"}))
+            me["householdId"] = self.household_id
+            return httpx.Response(200, json=me)
+        if path == "/recipes/timeline/events":
+            assert 'event_type = "comment"' in request.url.params.get("queryFilter", "")
+            items = sorted(self.timeline, key=lambda e: e["createdAt"], reverse=True)
+            return httpx.Response(200, json={"items": items})
+        if path == "/households/shopping/items":
+            return httpx.Response(200, json={"items": self.items})
+        if path == f"/recipes/{RECIPE['id']}":
+            return httpx.Response(200, json=RECIPE)
         if path == "/recipes":
             return httpx.Response(200, json={"items": [RECIPE]})
         if path == f"/recipes/{RECIPE['slug']}":

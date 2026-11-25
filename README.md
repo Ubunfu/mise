@@ -12,6 +12,13 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Shortfall to the shopping list.** One tap adds only what's missing to your Mealie list,
   rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
   existing line for the same food instead of adding a duplicate.
+- **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
+  recipe's counted ingredients come out of stock right away. The Pantry screen shows what was
+  taken, with Undo. Have/out foods (a jar of cumin) aren't used up by one recipe, and staples
+  are never counted.
+- **Shopping puts it back.** Items you check off on Mealie's shopping list land in a put-away
+  tray with a suggested amount (the item's own quantity, or its usual package). Confirm or fix
+  them on the Put away screen; anything left for a day goes in with the suggestion.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
@@ -26,8 +33,10 @@ phone (PWA) ──► Mise :9925 ──► Mealie API (/api)
 
 - Each person signs in with **their own Mealie API token** (Mealie → profile → *API Tokens*).
   Mise checks it against Mealie, acts as that person in Mealie, and shows their name in Activity.
-- `MEALIE_TOKEN` is Mise's own token, for background work in later phases (polling for
-  “I Made This”, put-away).
+- `MEALIE_TOKEN` is Mise's own token, for background work: once a minute Mise checks Mealie for
+  new “I Made This” entries and checked-off shopping items. Without it, nothing updates
+  automatically. Only entries and check-offs made after Mise starts watching count, so old
+  history is never deducted.
 - Foods and units are always Mealie's IDs, so names never drift apart.
 - For foods Mise doesn't track yet, the recipe check falls back to Mealie's own on-hand flag.
 
@@ -71,6 +80,7 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
 | `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
+| `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
 
 ### Mealie over HTTPS with a self-signed certificate
@@ -90,6 +100,13 @@ Mise checks Mealie's certificate by default, so a self-signed one fails with
 **Recipe Action** of type *link* with URL `http://<mise-address>/check/${slug}` and it appears
 in every recipe's menu.
 
+### Instant updates from Mealie (optional)
+
+The once-a-minute check is enough for most kitchens. To have Mise react right away, add a
+household **Notifier** in Mealie (Household → Notifiers) with the URL
+`json://<mise-address>:9925/api/hooks/mealie` and tick the *recipe* and *shopping list* events.
+Mealie's message only tells Mise to check now; Mise still reads everything from Mealie's API.
+
 ## Development
 
 ```sh
@@ -105,10 +122,10 @@ Mealie is a single fix. Tests run against a fake Mealie (`tests/conftest.py`).
 ## Roadmap
 
 1. Mealie alone. *(done)*
-2. **Stock and recipe check** — this release.
-3. Automatic updates: “I Made This” deducts stock with an Undo notification (Mealie notifier plus
-   a once-a-minute poll); checking items off fills a put-away tray, auto-confirmed after 24 h;
-   on-hand flags sync back to Mealie; live updates between phones; low-stock minimums.
+2. Stock and recipe check. *(done)*
+3. **Automatic updates** — this release: “I Made This” deducts stock with Undo; checking items off
+   fills a put-away tray, auto-confirmed after 24 h. Still to come: on-hand flags sync back to
+   Mealie, live updates between phones, low-stock minimums.
 4. Barcodes (Open Food Facts) and Home Assistant over MQTT.
 5. Smarter planning: food matching rules, week shortfall from the meal plan, use-it-soon,
    what can we cook now, locations and freezer, leftovers.

@@ -107,3 +107,26 @@ class MealieClient:
     def add_shopping_items(self, items: list[dict]) -> dict:
         """Create items; Mealie merges each into a matching unchecked item on the list."""
         return self._req("POST", "/households/shopping/items/create-bulk", json=items)
+
+    def timeline_made_events(self, limit: int = 50) -> list[dict]:
+        """Recent "I Made This" entries, newest first.
+
+        Mealie's "I Made This" dialog saves a recipe timeline event of type "comment"
+        (v3.31: frontend RecipeLastMade.vue); system and info events are Mealie's own.
+        """
+        data = self._req(
+            "GET",
+            "/recipes/timeline/events",
+            params={
+                "queryFilter": 'event_type = "comment"',
+                "orderBy": "created_at",
+                "orderDirection": "desc",
+                "perPage": limit,
+                "page": 1,
+            },
+        )
+        return data.get("items", []) if isinstance(data, dict) else []
+
+    def shopping_items(self) -> list[dict]:
+        """Every item on the household's shopping lists, checked or not."""
+        return self._all("/households/shopping/items")

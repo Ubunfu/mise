@@ -23,6 +23,8 @@ class Settings:
     """Set MEALIE_VERIFY_TLS=false to accept any certificate from Mealie, such as a self-signed one."""
     mealie_ca_file: str = field(default_factory=lambda: os.environ.get("MEALIE_CA_FILE", ""))
     """PEM file of a certificate (or CA) to trust for Mealie. Safer than turning verification off."""
+    poll_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_POLL_SECONDS", "60")))
+    """How often to check Mealie for "I Made This" and checked-off list items. 0 turns it off."""
     session_cache_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_SESSION_CACHE_SECONDS", "600")))
 
 
