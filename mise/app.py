@@ -7,6 +7,7 @@ writes, and records their name in the activity feed.
 
 
 import hashlib
+import logging
 import time
 from pathlib import Path
 from typing import Annotated, Any
@@ -24,6 +25,7 @@ from .stock import FoodSettings, StockError, StockService
 from .units import convert_natural, parse_amount
 
 STATIC = Path(__file__).parent / "static"
+log = logging.getLogger("mise")
 
 
 class User(BaseModel):
@@ -76,7 +78,10 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings.db_path)
-    mealie = mealie or MealieClient(settings.mealie_url, settings.mealie_token)
+    if mealie is None:
+        if not settings.mealie_verify_tls and not settings.mealie_ca_file:
+            log.warning("MEALIE_VERIFY_TLS=false: accepting any certificate from %s", settings.mealie_url)
+        mealie = MealieClient(settings.mealie_url, settings.mealie_token, verify=settings.mealie_verify)
     stock = StockService(db)
     sessions: dict[str, tuple[float, User]] = {}
 

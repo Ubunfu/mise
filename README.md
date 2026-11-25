@@ -65,9 +65,22 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 |---|---|---|
 | `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api`. On TrueNAS use the LAN IP and port you open Mealie with in a browser (e.g. `http://192.168.1.10:30001`); app names and `.local` names don't resolve inside the container |
 | `MEALIE_TOKEN` | | Mise's own Mealie API token |
+| `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
+| `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
 | `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
+
+### Mealie over HTTPS with a self-signed certificate
+
+Mise checks Mealie's certificate by default, so a self-signed one fails with
+“Can't trust Mealie's certificate”. Pick one:
+
+- **Trust that certificate (safer).** Put Mealie's certificate (PEM) in Mise's dataset, e.g.
+  `/mnt/tank/apps/mise/mealie.pem`, and set `MEALIE_CA_FILE: /data/mealie.pem`. The certificate must
+  name the address in `MEALIE_URL` (for an IP, an `IP:` subject alternative name).
+- **Turn checking off.** Set `MEALIE_VERIFY_TLS: "false"`. Simple, but anyone on your network who can
+  intercept the connection could read Mealie tokens. Fine on a trusted home LAN.
 
 ### Open a recipe check from Mealie
 

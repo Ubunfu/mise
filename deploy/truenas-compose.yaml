@@ -11,6 +11,9 @@ services:
       MEALIE_URL: "http://192.168.1.10:30001"    # CHANGE ME: the IP:port you open Mealie with in a browser (no hostnames)
       MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: a token for Mise's own background work
       MISE_SHOPPING_LIST_ID: ""                  # optional: the Mealie list shortfalls go to
+      # Mealie on https with a self-signed certificate? Use ONE of these (see README):
+      # MEALIE_CA_FILE: "/data/mealie.pem"       #   trust this certificate (copy it into the dataset)
+      # MEALIE_VERIFY_TLS: "false"               #   or accept any certificate
       TZ: "America/New_York"                     # CHANGE ME
     volumes:
       - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db, owned by 568:568 (see README)

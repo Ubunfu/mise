@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import os
+import ssl
 from dataclasses import dataclass, field
+
+
+class ConfigError(RuntimeError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -12,7 +17,24 @@ class Settings:
     db_path: str = field(default_factory=lambda: os.environ.get("MISE_DB_PATH", "/data/mise.db"))
     shopping_list_id: str = field(default_factory=lambda: os.environ.get("MISE_SHOPPING_LIST_ID", ""))
     """Default Mealie shopping list for shortfalls. Empty: use the only list, or ask."""
+    mealie_verify_tls: bool = field(
+        default_factory=lambda: os.environ.get("MEALIE_VERIFY_TLS", "true").strip().lower() not in ("false", "0", "no", "off")
+    )
+    """Set MEALIE_VERIFY_TLS=false to accept any certificate from Mealie, such as a self-signed one."""
+    mealie_ca_file: str = field(default_factory=lambda: os.environ.get("MEALIE_CA_FILE", ""))
+    """PEM file of a certificate (or CA) to trust for Mealie. Safer than turning verification off."""
     session_cache_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_SESSION_CACHE_SECONDS", "600")))
+
+
+    @property
+    def mealie_verify(self) -> bool | ssl.SSLContext:
+        """What to pass to httpx as ``verify`` for calls to Mealie."""
+        if self.mealie_ca_file:
+            try:
+                return ssl.create_default_context(cafile=self.mealie_ca_file)
+            except (OSError, ssl.SSLError) as e:
+                raise ConfigError(f"MEALIE_CA_FILE={self.mealie_ca_file} can't be loaded as a PEM certificate: {e}") from e
+        return self.mealie_verify_tls
 
 
 def get_settings() -> Settings:

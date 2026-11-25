@@ -6,6 +6,7 @@ uses camelCase field names.
 
 from __future__ import annotations
 
+import ssl
 from typing import Any
 
 import httpx
@@ -19,13 +20,21 @@ class MealieError(Exception):
 
 
 class MealieClient:
-    def __init__(self, base_url: str, token: str, transport: httpx.BaseTransport | None = None, timeout: float = 15):
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        transport: httpx.BaseTransport | None = None,
+        timeout: float = 15,
+        verify: bool | ssl.SSLContext = True,
+    ):
         self.base_url = base_url.rstrip("/")
         self.client = httpx.Client(
             base_url=self.base_url + "/api",
             headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
             transport=transport,
             timeout=timeout,
+            verify=verify,
         )
 
     def with_token(self, token: str) -> MealieClient:
@@ -39,6 +48,12 @@ class MealieClient:
         try:
             r = self.client.request(method, path, **kw)
         except httpx.TransportError as e:
+            if "CERTIFICATE_VERIFY_FAILED" in str(e):
+                raise MealieError(
+                    0,
+                    f"can't trust Mealie's certificate at {self.base_url} ({e}). For a self-signed certificate, "
+                    "set MEALIE_CA_FILE to the certificate's PEM file, or MEALIE_VERIFY_TLS=false",
+                ) from e
             # DNS failure, refused connection, timeout: say where we tried, not a 500.
             raise MealieError(
                 0,
