@@ -107,9 +107,19 @@ in every recipe's menu.
 ### Barcode scanning
 
 Over plain `http://`, phones won't let a web page use the camera directly, so *Scan* opens the
-camera app: take a photo and Mise reads the barcode. Over HTTPS (for example
-`tailscale serve --bg 9925`, then open the `https://…ts.net` address) Scan shows a live camera
+camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live camera
 view that reads the barcode as soon as it's in frame.
+
+To get HTTPS with Tailscale: in the Tailscale admin console under DNS, turn on MagicDNS and
+HTTPS Certificates. Then, where Tailscale runs (for the TrueNAS Tailscale app, prefix with
+`sudo docker exec <tailscale container>`):
+
+```sh
+tailscale serve --bg --https=8443 http://<truenas-lan-ip>:9925
+tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:8443 address
+```
+
+Open that address with Tailscale connected, sign in again and add it to the home screen.
 
 Lookups send only the barcode number to Open Food Facts, once per product; the answer is kept in
 `mise.db`. If Open Food Facts doesn't know a product, you type the size the first time.
