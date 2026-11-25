@@ -55,15 +55,32 @@ MIGRATIONS: list[str] = [
 ]
 
 
+class DataDirError(RuntimeError):
+    """The database folder can't be written, almost always a host folder owned by root."""
+
+    def __init__(self, path: str, cause: Exception):
+        folder = os.path.dirname(os.path.abspath(path))
+        uid = os.getuid() if hasattr(os, "getuid") else "?"
+        gid = os.getgid() if hasattr(os, "getgid") else "?"
+        super().__init__(
+            f"Mise can't write its database at {path} ({cause}). "
+            f"Mise runs as user {uid}:{gid}, so the host folder mounted at {folder} must belong to it. "
+            f"On TrueNAS, run in the shell: sudo chown -R {uid}:{gid} <host folder>, then restart the app."
+        )
+
+
 class Database:
     def __init__(self, path: str):
-        if path != ":memory:":
-            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA foreign_keys = ON")
-        if path != ":memory:":
-            self.conn.execute("PRAGMA journal_mode = WAL")
+        try:
+            if path != ":memory:":
+                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+            self.conn.row_factory = sqlite3.Row
+            self.conn.execute("PRAGMA foreign_keys = ON")
+            if path != ":memory:":
+                self.conn.execute("PRAGMA journal_mode = WAL")
+        except (PermissionError, sqlite3.OperationalError) as e:
+            raise DataDirError(path, e) from e
         self.lock = threading.RLock()
         self._migrate()
 
