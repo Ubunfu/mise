@@ -54,3 +54,21 @@ def test_pantry_lists_mealie_foods(client):
 
 def test_unknown_recipe_404(client):
     assert client.get("/api/recipes/nope/check").status_code == 404
+
+
+def test_unreachable_mealie_is_clear_error(db):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from mise.app import create_app
+    from mise.config import Settings
+    from mise.mealie import MealieClient
+
+    def down(request):
+        raise httpx.ConnectError("[Errno -2] Name or service not known", request=request)
+
+    mealie = MealieClient("http://mealie:9000", "service", transport=httpx.MockTransport(down))
+    app = create_app(Settings(db_path=":memory:"), db, mealie)
+    r = TestClient(app).get("/api/me", headers={"Authorization": "Bearer tok-ryan"})
+    assert r.status_code == 502
+    assert "Can't reach Mealie at http://mealie:9000" in r.json()["detail"]

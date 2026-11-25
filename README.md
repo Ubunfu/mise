@@ -57,7 +57,7 @@ Back up `mise.db` with the same job that backs up Mealie.
 
 | Variable | Default | |
 |---|---|---|
-| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api` |
+| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api`. On TrueNAS use the LAN IP and port you open Mealie with in a browser (e.g. `http://192.168.1.10:30001`); app names and `.local` names don't resolve inside the container |
 | `MEALIE_TOKEN` | | Mise's own Mealie API token |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
 | `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
