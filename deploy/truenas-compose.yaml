@@ -3,6 +3,7 @@
 services:
   mise:
     image: ghcr.io/ubunfu/mise:latest  # or build locally: see README
+    pull_policy: always                # fetch the newest :latest on every deploy/restart
     container_name: mise
     restart: unless-stopped
     ports:
