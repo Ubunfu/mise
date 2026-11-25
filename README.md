@@ -41,7 +41,10 @@ milk, eggs, onions…) come pre-filled.
 ## Run it on TrueNAS SCALE
 
 1. In Mealie, create an API token for Mise (a dedicated “mise” user is tidiest, any user works).
-2. Create a dataset for Mise's database, e.g. `tank/apps/mise`.
+2. Create a dataset for Mise's database, e.g. `tank/apps/mise`, and give it to the `apps` user
+   (ID 568), which Mise runs as. In System → Shell:
+   `sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise`.
+   Without this, the app restarts over and over and its log says it can't write its database.
 3. Apps → Discover Apps → ⋮ → **Install via YAML**, paste [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)
    and fill in the `CHANGE ME` values.
 4. The image is published privately to `ghcr.io/ubunfu/mise` by CI on every merge to `main`.
@@ -52,6 +55,9 @@ milk, eggs, onions…) come pre-filled.
    *Add to Home Screen*.
 
 Back up `mise.db` with the same job that backs up Mealie.
+
+If the app keeps restarting, read its log from System → Shell, which still works after the container stops:
+`sudo docker logs --tail 50 mise`.
 
 ### Configuration
 

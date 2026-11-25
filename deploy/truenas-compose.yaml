@@ -13,4 +13,4 @@ services:
       MISE_SHOPPING_LIST_ID: ""                  # optional: the Mealie list shortfalls go to
       TZ: "America/New_York"                     # CHANGE ME
     volumes:
-      - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db
+      - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db, owned by 568:568 (see README)

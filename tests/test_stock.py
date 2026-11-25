@@ -92,3 +92,17 @@ def test_common_food_defaults(stock):
     assert s.conversions.grams_per_cup == 120
     s2 = stock.settings("e", "Eggs")
     assert s2.conversions.grams_per_piece == 50
+
+
+def test_unwritable_data_dir_gives_clear_error(tmp_path):
+    import os
+
+    from mise.db import Database, DataDirError
+
+    ro = tmp_path / "ro"
+    ro.mkdir()
+    ro.chmod(0o555)
+    if os.access(ro, os.W_OK):  # running as root: permissions aren't enforced
+        pytest.skip("root ignores folder permissions")
+    with pytest.raises(DataDirError, match="chown"):
+        Database(str(ro / "mise.db"))
