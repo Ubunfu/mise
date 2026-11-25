@@ -91,6 +91,21 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX put_away_status ON put_away (status);
     """,
+    # 3: barcodes
+    """
+    -- What Mise knows about a product barcode: Open Food Facts' answer, and once
+    -- someone has confirmed it, which Mealie food it is and how much is in it.
+    CREATE TABLE barcode (
+        code TEXT PRIMARY KEY,              -- digits; 12-digit UPC-A stored as 13-digit EAN
+        food_id TEXT,                       -- Mealie food; NULL until someone picks it
+        package_text TEXT NOT NULL DEFAULT '',  -- "500 g", "12"; converted to the food's base unit when used
+        product_name TEXT NOT NULL DEFAULT '',
+        brand TEXT NOT NULL DEFAULT '',
+        quantity_text TEXT NOT NULL DEFAULT '', -- Open Food Facts' own wording, for display
+        off_found INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    """,
 ]
 
 

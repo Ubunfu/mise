@@ -19,6 +19,10 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Shopping puts it back.** Items you check off on Mealie's shopping list land in a put-away
   tray with a suggested amount (the item's own quantity, or its usual package). Confirm or fix
   them on the Put away screen; anything left for a day goes in with the suggestion.
+- **Barcodes.** Tap *Scan* and photograph a barcode (or type its number). Mise looks the product
+  up on [Open Food Facts](https://world.openfoodfacts.org), asks once which Mealie food it is and
+  how much is in it (“500 g”, converted to the food's unit), and remembers. After that the same
+  barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
@@ -100,6 +104,16 @@ Mise checks Mealie's certificate by default, so a self-signed one fails with
 **Recipe Action** of type *link* with URL `http://<mise-address>/check/${slug}` and it appears
 in every recipe's menu.
 
+### Barcode scanning
+
+Over plain `http://`, phones won't let a web page use the camera directly, so *Scan* opens the
+camera app: take a photo and Mise reads the barcode. Over HTTPS (for example
+`tailscale serve --bg 9925`, then open the `https://…ts.net` address) Scan shows a live camera
+view that reads the barcode as soon as it's in frame.
+
+Lookups send only the barcode number to Open Food Facts, once per product; the answer is kept in
+`mise.db`. If Open Food Facts doesn't know a product, you type the size the first time.
+
 ### Instant updates from Mealie (optional)
 
 The once-a-minute check is enough for most kitchens. To have Mise react right away, add a
@@ -123,9 +137,9 @@ Mealie is a single fix. Tests run against a fake Mealie (`tests/conftest.py`).
 
 1. Mealie alone. *(done)*
 2. Stock and recipe check. *(done)*
-3. **Automatic updates** — this release: “I Made This” deducts stock with Undo; checking items off
-   fills a put-away tray, auto-confirmed after 24 h. Still to come: on-hand flags sync back to
-   Mealie, live updates between phones, low-stock minimums.
-4. Barcodes (Open Food Facts) and Home Assistant over MQTT.
+3. Automatic updates: “I Made This” deducts stock with Undo; checking items off fills a put-away
+   tray, auto-confirmed after 24 h. *(done)* Still to come: on-hand flags sync back to Mealie,
+   live updates between phones, low-stock minimums.
+4. **Barcodes** (Open Food Facts) — this release. Next: Home Assistant over MQTT.
 5. Smarter planning: food matching rules, week shortfall from the meal plan, use-it-soon,
    what can we cook now, locations and freezer, leftovers.

@@ -1,6 +1,6 @@
 [project]
 name = "mise"
-version = "0.1.0"
+version = "0.3.0"
 description = "Pantry quantities for Mealie: stock, enough-or-short per recipe, shortfalls to the shopping list."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -8,10 +8,12 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "httpx>=0.27",
+    "zxing-cpp>=2.2",
+    "pillow>=10",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "numpy"]
 
 [build-system]
 requires = ["setuptools>=69"]

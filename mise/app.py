@@ -15,10 +15,12 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import putaway
+from . import barcodes, putaway
+from .barcodes import OpenFoodFacts
 from .check import check_recipe, shortfall_items
 from .cooking import deduct_recipe, recent_cooked
 from .config import Settings, get_settings
@@ -80,6 +82,15 @@ class PutAwayBody(BaseModel):
     items: list[PutAwayChoice]
 
 
+class ScanBody(BaseModel):
+    food_id: str
+    package_text: str | None = None
+    """How much is in one package, typed: "500 g", "1 l", "12"."""
+    count: int = Field(1, ge=1, le=99)
+    add: bool = True
+    """False only remembers the barcode (the put-away screen adds it on Done)."""
+
+
 class ShortfallBody(BaseModel):
     servings: float | None = None
     shopping_list_id: str | None = None
@@ -90,6 +101,7 @@ def create_app(
     db: Database | None = None,
     mealie: MealieClient | None = None,
     start_sync: bool | None = None,
+    off: OpenFoodFacts | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings.db_path)
@@ -98,6 +110,7 @@ def create_app(
             log.warning("MEALIE_VERIFY_TLS=false: accepting any certificate from %s", settings.mealie_url)
         mealie = MealieClient(settings.mealie_url, settings.mealie_token, verify=settings.mealie_verify)
     stock = StockService(db)
+    off = off or OpenFoodFacts()
     sessions: dict[str, tuple[float, User]] = {}
     syncer = Syncer(stock, mealie, interval=settings.poll_seconds or 60)
     if start_sync is None:
@@ -112,7 +125,7 @@ def create_app(
         yield
         syncer.stop()
 
-    app = FastAPI(title="Mise", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="Mise", version="0.3.0", lifespan=lifespan)
     app.state.db, app.state.stock, app.state.mealie, app.state.syncer = db, stock, mealie, syncer
 
     @app.exception_handler(StockError)
@@ -343,6 +356,27 @@ def create_app(
     def put_away_confirm(user: UserDep, body: PutAwayBody) -> dict:
         event = putaway.apply(stock, user.name, [c.model_dump() for c in body.items])
         return {"event": event, "items": putaway.pending(stock)}
+
+    # ---- barcodes ------------------------------------------------------------
+
+    @app.post("/api/barcodes/decode")
+    async def barcode_decode(user: UserDep, request: Request) -> dict:
+        """Read barcodes from a photo sent as the raw request body (image/jpeg or image/png)."""
+        data = await request.body()
+        return {"codes": await run_in_threadpool(barcodes.decode_image, data)}
+
+    @app.get("/api/barcodes/{code}")
+    def barcode_lookup(user: UserDep, code: str) -> dict:
+        return barcodes.lookup(stock, off, code, as_user(user).foods())
+
+    @app.post("/api/barcodes/{code}")
+    def barcode_scan(user: UserDep, code: str, body: ScanBody) -> dict:
+        """Remember which food this barcode is, and (unless add is false) put it into stock."""
+        name = food_name(user, body.food_id)
+        barcodes.remember(stock, code, body.food_id, name, body.package_text)
+        event = barcodes.add_scanned(stock, user.name, code, body.food_id, name, body.count) if body.add else None
+        result = barcodes.lookup(stock, off, code, [{"id": body.food_id, "name": name}])
+        return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict()}
 
     @app.post("/api/sync")
     def sync_now(user: UserDep) -> dict:

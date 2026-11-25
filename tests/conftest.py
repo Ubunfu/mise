@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mise.app import create_app
+from mise.barcodes import OpenFoodFacts
 from mise.config import Settings
 from mise.db import Database
 from mise.mealie import MealieClient
@@ -103,6 +104,31 @@ class FakeMealie:
         return httpx.Response(404, json={"detail": f"unhandled {path}"})
 
 
+class FakeOFF:
+    """Open Food Facts, with a few products."""
+
+    def __init__(self):
+        self.products: dict[str, dict] = {}
+        self.calls: list[str] = []
+        self.down = False
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if self.down:
+            raise httpx.ConnectError("no route to host")
+        assert request.headers["user-agent"].startswith("Mise/")
+        code = request.url.path.rsplit("/", 1)[-1].removesuffix(".json")
+        self.calls.append(code)
+        p = self.products.get(code)
+        if p is None:
+            return httpx.Response(404, json={"code": code, "status": 0, "status_verbose": "product not found"})
+        return httpx.Response(200, json={"code": code, "status": 1, "product": p})
+
+
+@pytest.fixture
+def off_fake():
+    return FakeOFF()
+
+
 @pytest.fixture
 def db():
     return Database(":memory:")
@@ -119,9 +145,10 @@ def fake():
 
 
 @pytest.fixture
-def client(db, fake):
+def client(db, fake, off_fake):
     mealie = MealieClient("http://mealie", "service", transport=httpx.MockTransport(fake.handler))
-    app = create_app(Settings(mealie_url="http://mealie", mealie_token="service", db_path=":memory:"), db, mealie)
+    off = OpenFoodFacts(transport=httpx.MockTransport(off_fake.handler))
+    app = create_app(Settings(mealie_url="http://mealie", mealie_token="service", db_path=":memory:"), db, mealie, off=off)
     c = TestClient(app)
     c.headers["Authorization"] = "Bearer tok-ryan"
     return c
