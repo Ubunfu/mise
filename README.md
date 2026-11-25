@@ -1,3 +1,93 @@
 # Mise
 
-Pantry quantities for Mealie.
+Pantry quantities for [Mealie](https://mealie.io). Mealie stays the source of truth for recipes,
+foods, units and the shopping list; Mise adds how much of each food you actually have.
+
+- **Stock.** Count the 20–30 foods that matter (flour, eggs, rice) in grams, millilitres or
+  pieces. Everything else is simply *have* or *out*. Staples (salt, oil, spices) are always
+  counted as on hand and never nag you.
+- **Enough or short, per recipe.** Each ingredient shows have / need / short, scaled to the
+  servings you pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”. Ingredients not linked to a
+  Mealie food are marked *can't check* instead of guessed.
+- **Shortfall to the shopping list.** One tap adds only what's missing to your Mealie list,
+  rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
+  existing line for the same food instead of adding a duplicate.
+- **Activity and undo.** Every change records who made it. Undo works even after later changes.
+
+Phone-first web app: add it to your home screen from the browser. No app store.
+
+## How it fits together
+
+```
+phone (PWA) ──► Mise :9925 ──► Mealie API (/api)
+                   │
+                   └── SQLite: /data/mise.db
+```
+
+- Each person signs in with **their own Mealie API token** (Mealie → profile → *API Tokens*).
+  Mise checks it against Mealie, acts as that person in Mealie, and shows their name in Activity.
+- `MEALIE_TOKEN` is Mise's own token, for background work in later phases (polling for
+  “I Made This”, put-away).
+- Foods and units are always Mealie's IDs, so names never drift apart.
+- For foods Mise doesn't track yet, the recipe check falls back to Mealie's own on-hand flag.
+
+### Unit conversion
+
+Every counted food is stored in one base unit. Recipe units convert on the way in and out:
+cups ↔ grams via the food's **grams per cup**, “2 eggs” ↔ grams via **grams per piece**, and
+odd units like “1 can” through a per-food override. Common foods (flour, sugar, butter, rice,
+milk, eggs, onions…) come pre-filled.
+
+## Run it on TrueNAS SCALE
+
+1. In Mealie, create an API token for Mise (a dedicated “mise” user is tidiest, any user works).
+2. Create a dataset for Mise's database, e.g. `tank/apps/mise`.
+3. Apps → Discover Apps → ⋮ → **Install via YAML**, paste [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)
+   and fill in the `CHANGE ME` values.
+4. The image is published privately to `ghcr.io/ubunfu/mise` by CI on every merge to `main`.
+   Because the repository is private, add a registry login on TrueNAS
+   (Apps → Configuration → Docker Registries: `ghcr.io`, your GitHub username, and a
+   [personal access token](https://github.com/settings/tokens) with only `read:packages`).
+5. Open `http://<truenas>:9925` (or its Tailscale name) on your phone, sign in, and
+   *Add to Home Screen*.
+
+Back up `mise.db` with the same job that backs up Mealie.
+
+### Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api` |
+| `MEALIE_TOKEN` | | Mise's own Mealie API token |
+| `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
+| `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
+| `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
+
+### Open a recipe check from Mealie
+
+`/check/<recipe-slug>` opens a recipe's check directly. In Mealie, add a household
+**Recipe Action** of type *link* with URL `http://<mise-address>/check/${slug}` and it appears
+in every recipe's menu.
+
+## Development
+
+```sh
+python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest -q
+MEALIE_URL=http://localhost:9000 MEALIE_TOKEN=… MISE_DB_PATH=./data/mise.db \
+  .venv/bin/uvicorn mise.main:app --reload --port 9925
+```
+
+All Mealie calls live in `mise/mealie.py` (checked against Mealie v3.31), so an API change in
+Mealie is a single fix. Tests run against a fake Mealie (`tests/conftest.py`).
+
+## Roadmap
+
+1. Mealie alone. *(done)*
+2. **Stock and recipe check** — this release.
+3. Automatic updates: “I Made This” deducts stock with an Undo notification (Mealie notifier plus
+   a once-a-minute poll); checking items off fills a put-away tray, auto-confirmed after 24 h;
+   on-hand flags sync back to Mealie; live updates between phones; low-stock minimums.
+4. Barcodes (Open Food Facts) and Home Assistant over MQTT.
+5. Smarter planning: food matching rules, week shortfall from the meal plan, use-it-soon,
+   what can we cook now, locations and freezer, leftovers.

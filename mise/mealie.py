@@ -1,0 +1,85 @@
+"""Every call Mise makes to Mealie lives here, so a Mealie API change is one fix.
+
+Checked against Mealie v3.31 (mealie/routes and mealie/schema). Mealie's JSON
+uses camelCase field names.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+
+
+class MealieError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(f"Mealie returned {status}: {message}")
+        self.status = status
+
+
+class MealieClient:
+    def __init__(self, base_url: str, token: str, transport: httpx.BaseTransport | None = None, timeout: float = 15):
+        self.base_url = base_url.rstrip("/")
+        self.client = httpx.Client(
+            base_url=self.base_url + "/api",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+            transport=transport,
+            timeout=timeout,
+        )
+
+    def with_token(self, token: str) -> MealieClient:
+        """A client acting as a specific person, so Mealie records who did what."""
+        return MealieClient(self.base_url, token, transport=self.client._transport)
+
+    def close(self) -> None:
+        self.client.close()
+
+    def _req(self, method: str, path: str, **kw) -> Any:
+        r = self.client.request(method, path, **kw)
+        if r.status_code >= 400:
+            try:
+                detail = r.json().get("detail", r.text)
+            except ValueError:
+                detail = r.text
+            raise MealieError(r.status_code, str(detail)[:300])
+        return r.json() if r.content else None
+
+    def _all(self, path: str, params: dict | None = None) -> list[dict]:
+        params = {"perPage": -1, "page": 1, **(params or {})}
+        data = self._req("GET", path, params=params)
+        return data.get("items", []) if isinstance(data, dict) else data
+
+    # users
+    def me(self) -> dict:
+        return self._req("GET", "/users/self")
+
+    # recipes
+    def recipes(self, search: str | None = None) -> list[dict]:
+        params: dict[str, Any] = {"orderBy": "name", "orderDirection": "asc"}
+        if search:
+            params["search"] = search
+        return self._all("/recipes", params)
+
+    def recipe(self, slug: str) -> dict:
+        return self._req("GET", f"/recipes/{slug}")
+
+    # foods and units
+    def foods(self, search: str | None = None) -> list[dict]:
+        params: dict[str, Any] = {"orderBy": "name", "orderDirection": "asc"}
+        if search:
+            params["search"] = search
+        return self._all("/foods", params)
+
+    def food(self, food_id: str) -> dict:
+        return self._req("GET", f"/foods/{food_id}")
+
+    def units(self) -> list[dict]:
+        return self._all("/units")
+
+    # shopping lists
+    def shopping_lists(self) -> list[dict]:
+        return self._all("/households/shopping/lists")
+
+    def add_shopping_items(self, items: list[dict]) -> dict:
+        """Create items; Mealie merges each into a matching unchecked item on the list."""
+        return self._req("POST", "/households/shopping/items/create-bulk", json=items)

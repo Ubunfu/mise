@@ -1,0 +1,16 @@
+# TrueNAS SCALE: Apps -> Discover Apps -> ⋮ -> Install via YAML.
+# Replace the three values marked CHANGE ME, and point the volume at a dataset.
+services:
+  mise:
+    image: ghcr.io/ubunfu/mise:latest  # or build locally: see README
+    container_name: mise
+    restart: unless-stopped
+    ports:
+      - "9925:9925"
+    environment:
+      MEALIE_URL: "http://192.168.1.10:9000"     # CHANGE ME: Mealie's address on your LAN
+      MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: a token for Mise's own background work
+      MISE_SHOPPING_LIST_ID: ""                  # optional: the Mealie list shortfalls go to
+      TZ: "America/New_York"                     # CHANGE ME
+    volumes:
+      - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db
