@@ -13,7 +13,8 @@ import httpx
 
 class MealieError(Exception):
     def __init__(self, status: int, message: str):
-        super().__init__(f"Mealie returned {status}: {message}")
+        """status 0 means Mealie couldn't be reached at all."""
+        super().__init__(message[:1].upper() + message[1:] if status == 0 else f"Mealie returned {status}: {message}")
         self.status = status
 
 
@@ -35,7 +36,15 @@ class MealieClient:
         self.client.close()
 
     def _req(self, method: str, path: str, **kw) -> Any:
-        r = self.client.request(method, path, **kw)
+        try:
+            r = self.client.request(method, path, **kw)
+        except httpx.TransportError as e:
+            # DNS failure, refused connection, timeout: say where we tried, not a 500.
+            raise MealieError(
+                0,
+                f"can't reach Mealie at {self.base_url} ({e}). Check MEALIE_URL: use the address "
+                "you open Mealie with in a browser, such as http://192.168.1.10:30001",
+            ) from e
         if r.status_code >= 400:
             try:
                 detail = r.json().get("detail", r.text)

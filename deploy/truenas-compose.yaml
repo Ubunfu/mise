@@ -8,7 +8,7 @@ services:
     ports:
       - "9925:9925"
     environment:
-      MEALIE_URL: "http://192.168.1.10:9000"     # CHANGE ME: Mealie's address on your LAN
+      MEALIE_URL: "http://192.168.1.10:30001"    # CHANGE ME: the IP:port you open Mealie with in a browser (no hostnames)
       MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: a token for Mise's own background work
       MISE_SHOPPING_LIST_ID: ""                  # optional: the Mealie list shortfalls go to
       TZ: "America/New_York"                     # CHANGE ME
