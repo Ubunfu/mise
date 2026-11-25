@@ -46,7 +46,9 @@ milk, eggs, onions…) come pre-filled.
    `sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise`.
    Without this, the app restarts over and over and its log says it can't write its database.
 3. Apps → Discover Apps → ⋮ → **Install via YAML**, paste [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)
-   and fill in the `CHANGE ME` values.
+   and fill in the `CHANGE ME` values. Its `x-portals` block gives the app TrueNAS's **Web UI**
+   button. TrueNAS reads that block only when the app is installed, so if you add it to an app
+   that's already installed, delete the app and install it again (your data stays in the dataset).
 4. The image is published privately to `ghcr.io/ubunfu/mise` by CI on every merge to `main`.
    Because the repository is private, add a registry login on TrueNAS
    (Apps → Configuration → Docker Registries: `ghcr.io`, your GitHub username, and a
