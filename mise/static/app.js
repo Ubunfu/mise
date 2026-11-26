@@ -79,13 +79,29 @@ function renderSignIn() {
       <h2 style="margin-top:0">Sign in with Mealie</h2>
       <p>In Mealie, open your profile, then <b>API Tokens</b>, create a token named “Mise” and paste it here.
          Each of you uses your own, so the activity feed knows who changed what.</p>
+      <!-- Password managers pair a saved password with a username; give them a fixed one. -->
+      <input class="sr-only" type="text" name="username" autocomplete="username" value="Mealie API token"
+             readonly tabindex="-1" aria-hidden="true">
       <label for="tok">Mealie API token</label>
-      <input id="tok" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <div class="secret">
+        <input id="tok" name="password" type="password" autocomplete="current-password"
+               autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        <button type="button" class="reveal" id="tok-reveal" aria-controls="tok" aria-pressed="false"
+                aria-label="Show token">Show</button>
+      </div>
       <div class="row-actions"><button type="submit">Sign in</button></div>
       <p id="err" class="muted"></p>
     </form>`;
+  $("#tok-reveal").addEventListener("click", (e) => {
+    const input = $("#tok"), shown = input.type === "password";
+    input.type = shown ? "text" : "password";
+    e.currentTarget.textContent = shown ? "Hide" : "Show";
+    e.currentTarget.setAttribute("aria-pressed", String(shown));
+    e.currentTarget.setAttribute("aria-label", shown ? "Hide token" : "Show token");
+  });
   $("#signin").addEventListener("submit", async (e) => {
     e.preventDefault();
+    $("#tok").type = "password"; // managers only offer to save from a password field
     state.token = $("#tok").value.trim();
     try {
       state.me = await api("/api/me");
