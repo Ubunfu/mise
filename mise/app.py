@@ -25,11 +25,13 @@ from .check import check_recipe, shortfall_items
 from .cooking import deduct_recipe, recent_cooked
 from .config import Settings, get_settings
 from .db import Database
+from .homeassistant import HomeAssistantBridge
 from .mealie import MealieClient, MealieError
 from .stock import FoodSettings, StockError, StockService
 from .sync import Syncer
 from .units import convert_natural, parse_amount
 
+VERSION = "0.4.0"
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("mise")
 
@@ -70,6 +72,8 @@ class SettingsBody(BaseModel):
     """Usual package, typed: "2 lb", "1 l", "12"."""
     package_label: str | None = None
     min_amount: float | None = None
+    min_text: str | None = None
+    """Running low below this, typed: "1 lb", "6". Home Assistant's low-stock sensor uses it."""
 
 
 class PutAwayChoice(BaseModel):
@@ -118,15 +122,40 @@ def create_app(
         if not settings.mealie_token:
             log.warning("MEALIE_TOKEN isn't set, so Mise won't notice “I Made This” or checked-off items")
 
+    bridge: HomeAssistantBridge | None = None
+    if settings.mqtt_host:
+
+        def food_names() -> dict[str, str]:
+            return {f["id"]: f.get("name", "") for f in mealie.foods()}
+
+        bridge = HomeAssistantBridge(
+            stock,
+            host=settings.mqtt_host,
+            port=settings.mqtt_port,
+            username=settings.mqtt_username,
+            password=settings.mqtt_password,
+            tls=settings.mqtt_tls,
+            discovery_prefix=settings.mqtt_discovery_prefix,
+            topic=settings.mqtt_topic,
+            version=VERSION,
+            food_names=food_names if settings.mealie_token else None,
+            sync_now=syncer.poke,
+        )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if start_sync:
             syncer.start()
+        if bridge:
+            bridge.start()
         yield
         syncer.stop()
+        if bridge:
+            bridge.stop()
 
-    app = FastAPI(title="Mise", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Mise", version=VERSION, lifespan=lifespan)
     app.state.db, app.state.stock, app.state.mealie, app.state.syncer = db, stock, mealie, syncer
+    app.state.homeassistant = bridge
 
     @app.exception_handler(StockError)
     def _stock_error(_: Request, exc: StockError):
@@ -234,18 +263,24 @@ def create_app(
     @app.put("/api/foods/{food_id}/settings")
     def save_settings(user: UserDep, food_id: str, body: SettingsBody) -> dict:
         name = body.food_name or food_name(user, food_id)
-        package_amount = None
-        if body.package_text:
-            draft = FoodSettings(
-                food_id, name, body.tracking, body.base_unit, body.grams_per_cup, body.grams_per_piece  # type: ignore[arg-type]
-            )
-            parsed = parse_amount(body.package_text)
+        draft = FoodSettings(
+            food_id, name, body.tracking, body.base_unit, body.grams_per_cup, body.grams_per_piece  # type: ignore[arg-type]
+        )
+
+        def typed(text: str | None, what: str) -> float | None:
+            if not text:
+                return None
+            parsed = parse_amount(text)
             if parsed is None:
-                raise StockError(f"couldn't read the package size “{body.package_text}”")
+                raise StockError(f"couldn't read the {what} “{text}”")
             value, kind = parsed
-            package_amount = convert_natural(value, kind, draft.conversions)
-            if package_amount is None:
-                raise StockError("the package size needs grams per cup or piece to convert")
+            converted = convert_natural(value, kind, draft.conversions)
+            if converted is None:
+                raise StockError(f"the {what} needs grams per cup or piece to convert")
+            return converted
+
+        package_amount = typed(body.package_text, "package size")
+        min_amount = typed(body.min_text, "low-stock amount") if body.min_text else body.min_amount
         s = FoodSettings(
             food_id=food_id,
             food_name=name,
@@ -256,7 +291,7 @@ def create_app(
             unit_overrides={k.strip().lower(): v for k, v in body.unit_overrides.items()},
             package_amount=package_amount,
             package_label=body.package_label or (body.package_text.strip() if body.package_text else None),
-            min_amount=body.min_amount,
+            min_amount=min_amount,
         )
         saved = stock.save_settings(s, user.name)
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
@@ -387,7 +422,12 @@ def create_app(
 
     @app.get("/api/sync/status")
     def sync_status(user: UserDep) -> dict:
-        return {"running": start_sync, "last_error": syncer.last_error, "interval": syncer.interval}
+        return {
+            "running": start_sync,
+            "last_error": syncer.last_error,
+            "interval": syncer.interval,
+            "home_assistant": {"enabled": bridge is not None, "connected": bool(bridge and bridge.connected)},
+        }
 
     @app.post("/api/hooks/mealie", include_in_schema=False)
     async def mealie_hook(request: Request) -> dict:

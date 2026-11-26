@@ -27,6 +27,17 @@ class Settings:
     """How often to check Mealie for "I Made This" and checked-off list items. 0 turns it off."""
     session_cache_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_SESSION_CACHE_SECONDS", "600")))
 
+    mqtt_host: str = field(default_factory=lambda: os.environ.get("MQTT_HOST", "").strip())
+    """MQTT broker (Mosquitto) for Home Assistant. Empty: Home Assistant support is off."""
+    mqtt_port: int = field(default_factory=lambda: int(os.environ.get("MQTT_PORT", "1883")))
+    mqtt_username: str = field(default_factory=lambda: os.environ.get("MQTT_USERNAME", ""))
+    mqtt_password: str = field(default_factory=lambda: os.environ.get("MQTT_PASSWORD", ""))
+    mqtt_tls: bool = field(
+        default_factory=lambda: os.environ.get("MQTT_TLS", "false").strip().lower() in ("true", "1", "yes", "on")
+    )
+    mqtt_discovery_prefix: str = field(default_factory=lambda: os.environ.get("MQTT_DISCOVERY_PREFIX", "homeassistant"))
+    mqtt_topic: str = field(default_factory=lambda: os.environ.get("MQTT_TOPIC", "mise"))
+
 
     @property
     def mealie_verify(self) -> bool | ssl.SSLContext:

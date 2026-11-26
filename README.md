@@ -23,6 +23,9 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   up on [Open Food Facts](https://world.openfoodfacts.org), asks once which Mealie food it is and
   how much is in it (“500 g”, converted to the food's unit), and remembers. After that the same
   barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
+- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with stock sensors
+  for each counted food, *To put away*, *Running low*, *Use soon* and *Out of* counts, an Activity
+  event for notifications (with Undo from the notification), and Undo / Sync buttons.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
@@ -86,6 +89,12 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
+| `MQTT_HOST` | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
+| `MQTT_PORT` | `1883` | |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | | Broker login |
+| `MQTT_TLS` | `false` | `true` for a broker that only accepts TLS (usually port 8883) |
+| `MQTT_DISCOVERY_PREFIX` | `homeassistant` | Home Assistant's discovery prefix; only change it if you changed it there |
+| `MQTT_TOPIC` | `mise` | Where Mise publishes; entity ids start with this |
 
 ### Mealie over HTTPS with a self-signed certificate
 
@@ -131,6 +140,123 @@ household **Notifier** in Mealie (Household → Notifiers) with the URL
 `json://<mise-address>:9925/api/hooks/mealie` and tick the *recipe* and *shopping list* events.
 Mealie's message only tells Mise to check now; Mise still reads everything from Mealie's API.
 
+## Home Assistant
+
+Mise talks to Home Assistant through an MQTT broker using MQTT discovery, so there's nothing to
+install in Home Assistant beyond the broker.
+
+### Set up
+
+1. **Broker.** On Home Assistant OS: Settings → Add-ons → Add-on store → **Mosquitto broker** →
+   Install → Start. Home Assistant then offers the **MQTT** integration under Settings → Devices &
+   services; click Configure.
+2. **A login for Mise.** Settings → People → Users → Add user, e.g. `mise` with a password
+   (Mosquitto accepts Home Assistant users). You may need to turn on Advanced mode in your profile
+   to see Users.
+3. **Point Mise at it.** In the Mise app on TrueNAS (Apps → mise → Edit), add:
+   ```yaml
+   MQTT_HOST: "192.168.1.20"     # your Home Assistant's IP
+   MQTT_USERNAME: "mise"
+   MQTT_PASSWORD: "the password"
+   ```
+   Within a few seconds a **Mise** device appears under Settings → Devices & services → MQTT.
+
+### What you get
+
+| Entity | What it is |
+|---|---|
+| `sensor.mise_<food>_stock` | One per counted food, in g, mL or pieces. Attributes: `display` (“1.2 kg”), `package`, `running_low`, `use_by` |
+| `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen; `items` lists them |
+| `sensor.mise_running_low` | Counted foods below their *Running low below* amount (set it in the food's settings); `foods` lists them |
+| `sensor.mise_use_soon` | Foods with a use-by date in the next 3 days; `details` has the dates |
+| `sensor.mise_out_of` | Foods Mise tracks that you have none of |
+| `sensor.mise_last_change` | The latest change, with `user`, `at` and `event_id` |
+| `event.mise_activity` | Fires on every change. `event_type` is `cooked`, `bought`, `add`, `use`, `set`, `have` or `undo`; also `summary`, `user`, `event_id`, `can_undo` |
+| `button.mise_undo_last_change` | Undoes the latest change that can be undone |
+| `button.mise_sync_with_mealie` | Checks Mealie for “I Made This” and checked-off items now |
+
+To undo a specific change, publish its `event_id` to `mise/command/undo`. Changes made from
+Home Assistant show as “Home Assistant” in Mise's Activity.
+
+### Example automations
+
+Paste these in Settings → Automations → ⋮ → Edit in YAML. Replace `notify.mobile_app_your_phone`
+with your phone's notify action.
+
+**“Taken out for …” with an Undo button**, plus the automation that handles the tap:
+
+```yaml
+alias: Mise – taken out for a recipe
+triggers:
+  - trigger: state
+    entity_id: event.mise_activity
+    not_from: ["unavailable"]   # not when Home Assistant or Mise restarts
+conditions:
+  - "{{ trigger.to_state.attributes.event_type == 'cooked' }}"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Pantry
+      message: "{{ trigger.to_state.attributes.summary }}"
+      data:
+        tag: mise-cooked
+        actions:
+          - action: "MISE_UNDO_{{ trigger.to_state.attributes.event_id }}"
+            title: Undo
+```
+
+```yaml
+alias: Mise – undo from a notification
+triggers:
+  - trigger: event
+    event_type: mobile_app_notification_action
+conditions:
+  - "{{ trigger.event.data.action is string and trigger.event.data.action.startswith('MISE_UNDO_') }}"
+actions:
+  - action: mqtt.publish
+    data:
+      topic: mise/command/undo
+      payload: "{{ trigger.event.data.action[10:] }}"
+```
+
+**Morning pantry check:**
+
+```yaml
+alias: Mise – morning pantry check
+triggers:
+  - trigger: time
+    at: "08:00:00"
+conditions:
+  - "{{ states('sensor.mise_running_low') | int(0) + states('sensor.mise_use_soon') | int(0) > 0 }}"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Pantry
+      message: >-
+        {% set low = state_attr('sensor.mise_running_low', 'foods') or [] %}
+        {% set soon = state_attr('sensor.mise_use_soon', 'foods') or [] %}
+        {% if low %}Running low: {{ low | join(', ') }}. {% endif %}
+        {% if soon %}Use soon: {{ soon | join(', ') }}.{% endif %}
+```
+
+**Nudge to finish putting things away:**
+
+```yaml
+alias: Mise – put-away reminder
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.mise_to_put_away
+    above: 0
+    for: "02:00:00"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Pantry
+      message: >-
+        {{ states('sensor.mise_to_put_away') }} items from the shopping trip are waiting to be
+        put away. Anything left goes in with its usual size after a day.
+```
+
 ## Development
 
 ```sh
@@ -148,8 +274,8 @@ Mealie is a single fix. Tests run against a fake Mealie (`tests/conftest.py`).
 1. Mealie alone. *(done)*
 2. Stock and recipe check. *(done)*
 3. Automatic updates: “I Made This” deducts stock with Undo; checking items off fills a put-away
-   tray, auto-confirmed after 24 h. *(done)* Still to come: on-hand flags sync back to Mealie,
-   live updates between phones, low-stock minimums.
-4. **Barcodes** (Open Food Facts) — this release. Next: Home Assistant over MQTT.
+   tray, auto-confirmed after 24 h; low-stock minimums. *(done)* Still to come: on-hand flags
+   sync back to Mealie, live updates between phones.
+4. Barcodes (Open Food Facts) *(done)* and **Home Assistant over MQTT** — this release.
 5. Smarter planning: food matching rules, week shortfall from the meal plan, use-it-soon,
    what can we cook now, locations and freezer, leftovers.
