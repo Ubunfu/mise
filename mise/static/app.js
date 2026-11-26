@@ -105,8 +105,10 @@ async function renderPantry(q = "") {
   $("#title").textContent = "Pantry";
   view.innerHTML = `
     <div id="banners"></div>
-    <div class="search"><input id="q" type="search" placeholder="Search or add a food" value="${esc(q)}"></div>
+    <div class="search"><input id="q" type="search" placeholder="Search or add a food" value="${esc(q)}">
+      <button class="ghost scan-btn" id="scan" aria-label="Scan a barcode">${CAMERA} Scan</button></div>
     <div id="foods"><p class="empty">Loading…</p></div>`;
+  $("#scan").addEventListener("click", () => openScanner("add"));
   const input = $("#q");
   input.addEventListener("input", () => {
     clearTimeout(searchTimer);
@@ -140,20 +142,44 @@ async function loadBanners() {
   } catch { box.innerHTML = ""; }
 }
 
+// The put-away sheet keeps what you've typed while you go off to scan something.
+let putAway = null;
+
 function openPutAway(items) {
+  putAway = { items, values: {}, skips: {}, scanned: {} };
+  showPutAway();
+}
+
+function savePutAwayInputs(el) {
+  el.querySelectorAll("[data-item]").forEach((li) => {
+    const amt = $(".amt", li);
+    if (amt) putAway.values[li.dataset.item] = amt.value;
+    putAway.skips[li.dataset.item] = $(".skipbox", li).checked;
+  });
+}
+
+function showPutAway() {
+  const { items, values, skips, scanned } = putAway;
   openSheet(`
     <h2>Put away</h2>
-    <p class="muted">Fix any amount that's wrong, then tap Done. Leave an amount blank to use the suggestion.</p>
+    <p class="muted">Scan what you bought, or fix any amount that's wrong, then tap Done.
+      A blank amount uses the suggestion.</p>
+    <button class="ghost scan-btn" id="paScan">${CAMERA} Scan a barcode</button>
     <ul class="list card">${items.map((it) => `
-      <li data-item="${esc(it.item_id)}"><div class="grow">
+      <li data-item="${esc(it.item_id)}" data-food="${esc(it.food_id || "")}"><div class="grow">
         <div class="name">${esc(it.food_name || it.display)}</div>
         ${it.tracking === "quantity"
-          ? `<input class="amt" placeholder="${esc(it.suggested_text || "how much?")}" ${it.needs_amount ? "required" : ""}>`
+          ? `<input class="amt" placeholder="${esc(it.suggested_text || "how much?")}" value="${esc(values[it.item_id] || "")}" ${it.needs_amount ? "required" : ""}>`
           : `<div class="sub">Mark as on hand</div>`}
+        ${scanned[it.item_id] ? `<div class="sub ok">Scanned: ${esc(scanned[it.item_id].join(", "))}</div>` : ""}
       </div>
-      <label class="skip"><input type="checkbox" class="skipbox"> Skip</label></li>`).join("")}
+      <label class="skip"><input type="checkbox" class="skipbox" ${skips[it.item_id] ? "checked" : ""}> Skip</label></li>`).join("")}
     </ul>
     <div class="row-actions"><button id="putDone">Done</button></div>`, (el) => {
+    $("#paScan", el).addEventListener("click", () => {
+      savePutAwayInputs(el);
+      openScanner("putaway");
+    });
     $("#putDone", el).addEventListener("click", async () => {
       const choices = [...el.querySelectorAll("[data-item]")].map((li) => ({
         item_id: li.dataset.item,
@@ -163,8 +189,243 @@ function openPutAway(items) {
       try {
         const { event } = await api("/api/put-away", { method: "POST", body: { items: choices } });
         closeSheet();
+        putAway = null;
         if (event) toast(event.summary, event);
         render();
+      } catch (err) { toast(err.message); }
+    });
+  });
+}
+
+// A scan made from the put-away sheet fills in the matching item instead of adding stock.
+async function scannedForPutAway(b, count) {
+  const it = putAway.items.find((i) => i.food_id === b.food_id && !putAway.scanned[i.item_id]) ||
+    putAway.items.find((i) => i.food_id === b.food_id);
+  const label = `${count > 1 ? `${count} × ` : ""}${b.product_name || b.food_name}`;
+  if (!it) {
+    // Bought but not on the list: put it straight in.
+    try {
+      const res = await api(`/api/barcodes/${b.code}`, { method: "POST", body: { food_id: b.food_id, count } });
+      showPutAway();
+      toast(`Not on the list, so added now. ${res.event.summary}`, res.event);
+    } catch (err) { showPutAway(); toast(err.message); }
+    return;
+  }
+  (putAway.scanned[it.item_id] ||= []).push(label);
+  if (it.tracking === "quantity" && b.amount) {
+    const sums = (putAway.sums ||= {});
+    sums[it.item_id] = (sums[it.item_id] || 0) + b.amount * count;
+    putAway.values[it.item_id] = amountText(sums[it.item_id], b.base_unit);
+  }
+  putAway.skips[it.item_id] = false;
+  showPutAway();
+}
+
+function amountText(value, unit) {
+  const v = Math.round(value * 100) / 100;
+  return unit === "piece" ? `${v}` : `${v} ${unit}`;
+}
+
+// ---- barcode scanning ------------------------------------------------------
+//
+// Live camera when the browser allows it (HTTPS or localhost), otherwise the phone's
+// camera app through a photo, which works over plain http too. Photos are shrunk on
+// the phone and read by Mise.
+
+const CAMERA = `<span aria-hidden="true">📷</span>`;
+let liveStop = null;
+
+function openScanner(mode) {
+  const live = window.isSecureContext && navigator.mediaDevices?.getUserMedia;
+  openSheet(`
+    <h2>Scan a barcode</h2>
+    ${live ? `<div class="camera"><video id="cam" playsinline muted></video><div class="aim"></div></div>
+      <p class="muted" id="camMsg">Point the camera at the barcode.</p>` : ""}
+    <label class="btn photo-btn">${CAMERA} ${live ? "Or take a photo" : "Take a photo of the barcode"}
+      <input type="file" id="shot" accept="image/*" capture="environment" hidden></label>
+    <p class="muted" id="shotMsg">${live ? "" : "Fill the photo with the barcode and keep it sharp."}</p>
+    <label for="typed">Or type the number under the barcode</label>
+    <form id="typedForm" class="inline-form">
+      <input id="typed" inputmode="numeric" autocomplete="off" placeholder="e.g. 5000112548167">
+      <button type="submit">Look up</button>
+    </form>
+    <div class="row-actions"><button class="ghost" id="scanCancel">Cancel</button></div>`, (el) => {
+    const done = (code) => { stopLive(); lookupCode(code, mode); };
+    $("#scanCancel", el).addEventListener("click", () => { stopLive(); mode === "putaway" ? showPutAway() : closeSheet(); });
+    $("#typedForm", el).addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = $("#typed", el).value.replace(/\D/g, "");
+      if (code) done(code);
+    });
+    $("#shot", el).addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const msg = $("#shotMsg", el);
+      msg.textContent = "Reading the barcode…";
+      try {
+        const codes = await decodeBlob(await shrink(file));
+        if (codes.length) return done(codes[0]);
+        msg.textContent = "Couldn't find a barcode in that photo. Try closer, with the barcode filling the frame and in focus.";
+      } catch (err) { msg.textContent = err.message; }
+      e.target.value = "";
+    });
+    if (live) startLive(el, done);
+  });
+}
+
+// Close the camera when the sheet closes any other way.
+$("#sheet").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) stopLive(); });
+
+function stopLive() { liveStop?.(); liveStop = null; }
+
+async function startLive(el, done) {
+  const video = $("#cam", el);
+  const msg = $("#camMsg", el);
+  let stream, timer, stopped = false, busy = false;
+  liveStop = () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 } }, audio: false });
+  } catch {
+    msg.textContent = "Mise can't use the camera here. Take a photo instead.";
+    $(".camera", el)?.remove();
+    return;
+  }
+  if (stopped) return stream.getTracks().forEach((t) => t.stop());
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  const detector = "BarcodeDetector" in window
+    ? new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] })
+    : null;
+  const canvas = document.createElement("canvas");
+  const tick = async () => {
+    if (stopped) return;
+    if (!busy && video.videoWidth) {
+      busy = true;
+      try {
+        let code = null;
+        if (detector) {
+          const found = await detector.detect(video);
+          code = found[0]?.rawValue;
+        } else {
+          // No built-in reader (iPhone): send a frame to Mise to read.
+          const scale = Math.min(1, 1280 / video.videoWidth);
+          canvas.width = video.videoWidth * scale;
+          canvas.height = video.videoHeight * scale;
+          canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+          const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+          code = (await decodeBlob(blob))[0];
+        }
+        if (code && !stopped) { navigator.vibrate?.(60); return done(code); }
+      } catch { /* keep looking */ }
+      busy = false;
+    }
+    timer = setTimeout(tick, detector ? 150 : 600);
+  };
+  tick();
+}
+
+// Phone photos are several MB; a 1600 px JPEG reads just as well and uploads fast.
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
+  } catch { return file; }
+}
+
+async function decodeBlob(blob) {
+  const res = await fetch("/api/barcodes/decode", {
+    method: "POST",
+    headers: { "Content-Type": blob.type || "image/jpeg", Authorization: `Bearer ${state.token}` },
+    body: blob,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Something went wrong (${res.status})`);
+  return data.codes;
+}
+
+async function lookupCode(code, mode) {
+  openSheet(`<h2>Looking up ${esc(code)}…</h2><p class="muted">Checking Open Food Facts.</p>`);
+  let b;
+  try { b = await api(`/api/barcodes/${encodeURIComponent(code)}`); } catch (err) {
+    toast(err.message);
+    return mode === "putaway" ? showPutAway() : closeSheet();
+  }
+  if (b.matched && mode === "putaway") return scannedForPutAway(b, 1);
+  if (b.matched) return addScanned(b, 1);
+  openMatch(b, mode);
+}
+
+async function addScanned(b, count, packageText) {
+  try {
+    const res = await api(`/api/barcodes/${b.code}`, {
+      method: "POST", body: { food_id: b.food_id, count, package_text: packageText ?? b.package_text },
+    });
+    closeSheet();
+    toast(res.event.summary, res.event);
+    if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+  } catch (err) { toast(err.message); }
+}
+
+// First time Mise sees a product: which food is it, and how much is in one?
+function openMatch(b, mode) {
+  const title = [b.brand, b.product_name].filter(Boolean).join(" ") || `Barcode ${b.code}`;
+  const known = b.found
+    ? `${b.quantity_text ? `${esc(b.quantity_text)} · ` : ""}from Open Food Facts`
+    : b.off_error ? esc(b.off_error) : "Open Food Facts doesn't know this one yet.";
+  let chosen = b.suggestions[0] || null;
+  const pick = (f) => `<button type="button" class="pick ${chosen?.id === f.id ? "on" : ""}" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}</button>`;
+  openSheet(`
+    <h2>${esc(title)}</h2>
+    <p class="muted">${known}</p>
+    <label for="foodQ">Which food is it?</label>
+    <div class="picks" id="picks">${b.suggestions.map(pick).join("")}</div>
+    <input id="foodQ" type="search" placeholder="Search your Mealie foods" autocomplete="off">
+    <div class="picks" id="found"></div>
+    <div class="grid2">
+      <div><label for="pkg">In one package</label>
+        <input id="pkg" value="${esc(b.package_text)}" placeholder="e.g. 500 g, 1 l, 12"></div>
+      ${mode === "putaway" ? "" : `<div><label for="count">How many</label>
+        <input id="count" type="number" min="1" max="99" value="1" inputmode="numeric"></div>`}
+    </div>
+    <p class="muted small-print">Mise remembers this, so next time the barcode goes straight in.</p>
+    <div class="row-actions">
+      <button class="ghost" id="matchCancel">Cancel</button>
+      <button id="matchOk">${mode === "putaway" ? "Use it" : "Add to stock"}</button>
+    </div>`, (el) => {
+    const choose = (btn) => {
+      chosen = { id: btn.dataset.id, name: btn.dataset.name };
+      el.querySelectorAll(".pick").forEach((p) => p.classList.toggle("on", p.dataset.id === chosen.id));
+    };
+    el.addEventListener("click", (e) => { const p = e.target.closest(".pick"); if (p) choose(p); });
+    let t;
+    $("#foodQ", el).addEventListener("input", (e) => {
+      clearTimeout(t);
+      const q = e.target.value.trim();
+      t = setTimeout(async () => {
+        if (!q) return ($("#found", el).innerHTML = "");
+        try {
+          const { foods } = await api(`/api/pantry?q=${encodeURIComponent(q)}`);
+          $("#found", el).innerHTML = foods.slice(0, 12).map((f) => pick({ id: f.food_id, name: f.food_name })).join("") ||
+            `<span class="muted">No food called “${esc(q)}” in Mealie.</span>`;
+        } catch (err) { $("#found", el).textContent = err.message; }
+      }, 250);
+    });
+    $("#matchCancel", el).addEventListener("click", () => (mode === "putaway" ? showPutAway() : closeSheet()));
+    $("#matchOk", el).addEventListener("click", async () => {
+      if (!chosen) return toast("Pick which food this is first");
+      const packageText = $("#pkg", el).value.trim();
+      const count = Math.max(1, parseInt($("#count", el)?.value || "1", 10) || 1);
+      if (mode !== "putaway") return addScanned({ ...b, food_id: chosen.id }, count, packageText);
+      try {
+        const res = await api(`/api/barcodes/${b.code}`, {
+          method: "POST", body: { food_id: chosen.id, package_text: packageText, add: false },
+        });
+        scannedForPutAway(res.barcode, 1);
       } catch (err) { toast(err.message); }
     });
   });
