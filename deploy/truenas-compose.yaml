@@ -15,6 +15,10 @@ services:
       # Mealie on https with a self-signed certificate? Use ONE of these (see README):
       # MEALIE_CA_FILE: "/data/mealie.pem"       #   trust this certificate (copy it into the dataset)
       # MEALIE_VERIFY_TLS: "false"               #   or accept any certificate
+      # Home Assistant over MQTT (optional; see README):
+      # MQTT_HOST: "192.168.1.20"                #   your Home Assistant / Mosquitto IP
+      # MQTT_USERNAME: "mise"
+      # MQTT_PASSWORD: "change-me"
       TZ: "America/New_York"                     # CHANGE ME
     volumes:
       - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db, owned by 568:568 (see README)

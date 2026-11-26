@@ -498,6 +498,14 @@ async function change(foodId, action, body) {
   } catch (err) { toast(err.message); }
 }
 
+// Earliest use-by date among what's on hand, as "Dec 2".
+function useBy(st) {
+  const dates = (st.items || []).filter((r) => r.use_by && (r.quantity == null || r.quantity > 0.001)).map((r) => r.use_by.slice(0, 10)).sort();
+  if (!dates.length) return "";
+  const d = new Date(`${dates[0]}T12:00:00`);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 async function openFood(foodId) {
   let data;
   try { data = await api(`/api/foods/${foodId}`); } catch (err) { return toast(err.message); }
@@ -507,11 +515,14 @@ async function openFood(foodId) {
   const unitWord = { g: "grams", ml: "millilitres", piece: "pieces" };
   openSheet(`
     <h2>${esc(st.food_name)}</h2>
-    <div class="muted">${st.tracking === "quantity" ? `On hand: <b>${esc(st.display)}</b>` : st.tracking === "staple" ? "Staple: always counted as on hand" : st.have ? "On hand" : "Out"}</div>
+    <div class="muted">${st.tracking === "quantity" ? `On hand: <b>${esc(st.display)}</b>` : st.tracking === "staple" ? "Staple: always counted as on hand" : st.have ? "On hand" : "Out"}${useBy(st) ? ` · use by ${esc(useBy(st))}` : ""}</div>
 
     ${st.tracking === "quantity" ? `
-      <label for="amt">Amount</label>
-      <input id="amt" placeholder="${s.package_label ? `blank = one ${esc(s.package_label)}` : "e.g. 2 lb, 500 g, 3 cups, 6"}">
+      <div class="grid2">
+        <div><label for="amt">Amount</label>
+          <input id="amt" placeholder="${s.package_label ? `blank = one ${esc(s.package_label)}` : "e.g. 2 lb, 500 g, 6"}"></div>
+        <div><label for="useby">Use by (optional)</label><input id="useby" type="date"></div>
+      </div>
       <div class="row-actions">
         <button data-act="add">Add</button>
         <button class="ghost" data-act="use">Use</button>
@@ -532,6 +543,8 @@ async function openFood(foodId) {
         <div><label for="pkg">Usual package size</label><input id="pkg" value="${esc(s.package_text ?? "")}" placeholder="e.g. 2 lb, 1 l, 12"></div>
         <div><label for="pkgname">Package name</label><input id="pkgname" value="${esc(s.package_label ?? "")}" placeholder="e.g. 2 lb bag"></div>
       </div>
+      <label for="minamt">Running low below</label>
+      <input id="minamt" value="${esc(s.min_text ?? "")}" placeholder="e.g. 1 lb or 4 (optional, for Home Assistant)">
       <p class="muted" style="font-size:.85rem">Mise stores ${esc(st.food_name)} in ${unitWord[s.base_unit]}. Grams per cup or piece let it compare recipes in cups or “2 eggs” against what you have; common foods come pre-filled (shown greyed).</p>
     </div>
     <div class="row-actions"><button class="ghost" id="saveSettings">Save settings</button></div>
@@ -549,6 +562,8 @@ async function openFood(foodId) {
       b.addEventListener("click", async () => {
         const text = $("#amt", el)?.value.trim();
         const body = text ? { amount_text: text } : {};
+        const useByDate = $("#useby", el)?.value;
+        if (b.dataset.act === "add" && useByDate) body.use_by = useByDate;
         if (b.dataset.act !== "add" && st.tracking === "quantity" && !text) return toast("Type an amount first");
         const res = await change(foodId, b.dataset.act, body);
         if (res) { closeSheet(); render(); }
@@ -565,6 +580,7 @@ async function openFood(foodId) {
             grams_per_cup: num("#gpc"), grams_per_piece: num("#gpp"),
             package_text: pkg || null, package_label: $("#pkgname", el).value.trim() || pkg || null,
             unit_overrides: s.unit_overrides || {},
+            min_text: $("#minamt", el).value.trim() || null,
           },
         });
         toast(`Saved ${st.food_name}`);

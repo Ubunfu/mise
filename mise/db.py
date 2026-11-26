@@ -136,6 +136,8 @@ class Database:
         except (PermissionError, sqlite3.OperationalError) as e:
             raise DataDirError(path, e) from e
         self.lock = threading.RLock()
+        self.on_commit: list = []
+        """Callables run (with no arguments) after every committed write, e.g. to tell Home Assistant."""
         self._migrate()
 
     def _migrate(self) -> None:
@@ -155,6 +157,11 @@ class Database:
                 raise
             else:
                 self.conn.execute("COMMIT")
+                for fn in list(self.on_commit):
+                    try:
+                        fn()
+                    except Exception:  # a listener must never break a write
+                        pass
 
     def query(self, sql: str, params: tuple | dict = ()) -> list[sqlite3.Row]:
         with self.lock:

@@ -54,6 +54,7 @@ class FoodSettings:
         d["effective_grams_per_cup"] = conv.grams_per_cup
         d["effective_grams_per_piece"] = conv.grams_per_piece
         d["package_text"] = format_amount(self.package_amount, self.base_unit) if self.package_amount else ""
+        d["min_text"] = format_amount(self.min_amount, self.base_unit) if self.min_amount else ""
         return d
 
 
