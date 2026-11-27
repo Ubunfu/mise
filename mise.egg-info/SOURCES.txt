@@ -7,6 +7,8 @@ mise/check.py
 mise/config.py
 mise/cooking.py
 mise/db.py
+mise/foodtypes.py
+mise/homeassistant.py
 mise/main.py
 mise/mealie.py
 mise/putaway.py
@@ -29,6 +31,9 @@ mise/static/sw.js
 tests/test_api.py
 tests/test_barcodes.py
 tests/test_check.py
+tests/test_food_types.py
+tests/test_food_units.py
+tests/test_homeassistant.py
 tests/test_phase3.py
 tests/test_stock.py
 tests/test_tls.py

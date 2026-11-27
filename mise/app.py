@@ -19,7 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import barcodes, putaway
+from . import barcodes, foodtypes, putaway
 from .barcodes import OpenFoodFacts
 from .check import check_recipe, shortfall_items
 from .cooking import deduct_recipe, recent_cooked
@@ -32,7 +32,7 @@ from .sync import Syncer
 from .units import FoodUnit, normalize, parse_quantity
 from .units import amount_in_base as typed_amount
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("mise")
 
@@ -94,6 +94,11 @@ class SettingsBody(BaseModel):
     min_amount: float | None = None
     min_text: str | None = None
     """Running low below this, typed: "1 lb", "6". Home Assistant's low-stock sensor uses it."""
+
+
+class FoodTypeBody(BaseModel):
+    food_type: str | None = None
+    """"Baking", or one you make up. Empty goes back to Mise's guess from the name."""
 
 
 class PutAwayChoice(BaseModel):
@@ -246,6 +251,7 @@ def create_app(
         # One call for every Mealie food: gives names and Mealie's on-hand flag for tracked foods too.
         foods = as_user(user).foods()
         by_id = {f["id"]: f for f in foods}
+        picked = stock.food_types()
         matches = [f["id"] for f in foods if q and q.lower() in (f.get("name") or "").lower()]
         ids = list(dict.fromkeys(stock.known_food_ids() + (list(by_id) if all_foods else matches)))
         out = []
@@ -265,17 +271,44 @@ def create_app(
             s = stock.settings(fid, fs.food_name)
             d["package_label"] = s.package_label
             d["package_amount"] = s.package_amount
+            d["food_type"] = picked.get(fid) or foodtypes.guess(d["food_name"])
+            d["food_type_picked"] = fid in picked
+            d["status"] = _status(d, s)
             out.append(d)
         if q:
             ql = q.lower()
             out = [d for d in out if ql in (d["food_name"] or "").lower()]
-        out.sort(key=lambda d: ({"quantity": 0, "presence": 1, "staple": 2}[d["tracking"]], d["food_name"].lower()))
-        return {"foods": out}
+        out.sort(key=lambda d: d["food_name"].lower())
+        return {"foods": out, "types": foodtypes.ordered(picked.values())}
+
+    def _status(d: dict, s: FoodSettings) -> str:
+        """out, low (below its Running low amount) or ok. Staples never run out."""
+        if d["tracking"] == "staple":
+            return "ok"
+        if not d["have"]:
+            return "out"
+        if d["tracking"] == "quantity" and s.min_amount and (d["quantity"] or 0) < s.min_amount - 1e-9:
+            return "low"
+        return "ok"
+
+    @app.get("/api/food-types")
+    def food_types(user: UserDep) -> dict:
+        return {"types": foodtypes.ordered(stock.food_types().values())}
+
+    @app.put("/api/foods/{food_id}/type")
+    def set_food_type(user: UserDep, food_id: str, body: FoodTypeBody) -> dict:
+        name = food_name(user, food_id)
+        t, picked = stock.set_food_type(food_id, name, body.food_type, user.name)
+        return {"food_type": t, "food_type_picked": picked, "types": foodtypes.ordered(stock.food_types().values())}
 
     @app.get("/api/foods/{food_id}")
     def food(user: UserDep, food_id: str) -> dict:
         name = food_name(user, food_id)
+        t, picked = stock.food_type(food_id, name)
         return {
+            "food_type": t,
+            "food_type_picked": picked,
+            "types": foodtypes.ordered(stock.food_types().values()),
             "stock": stock.food_stock(food_id, name).to_dict(),
             "settings": stock.settings(food_id, name).to_dict(),
             "recipe_units": stock.recipe_units(food_id, name),

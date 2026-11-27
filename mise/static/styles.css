@@ -214,3 +214,21 @@ html { scroll-padding: 120px 0 100px; }
 .advanced summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
 #count { margin-bottom: 8px; }
 .unit-row .sub.ok { color: var(--ok); }
+
+/* Pantry sections by food type */
+.group { margin-top: 14px; }
+.group > summary {
+  list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer;
+  margin: 0 4px 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); font-weight: 700; min-height: 32px;
+}
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary::before { content: "›"; display: inline-block; width: 12px; font-size: 1.1rem; transition: transform .15s; }
+.group[open] > summary::before { transform: rotate(90deg); }
+.group .count { margin-left: auto; font-variant-numeric: tabular-nums; background: var(--soft); border-radius: 999px; padding: 1px 9px; letter-spacing: 0; }
+.group.urgent > summary { color: var(--warn); }
+.group.urgent .count { background: var(--warn-bg); color: var(--warn); }
+.list-tools { display: flex; align-items: center; justify-content: space-between; margin: 10px 4px -4px; font-size: .85rem; }
+.qty.low { color: var(--warn); }
+.qty.out { color: var(--bad); }
+.small-print .link { padding: 0; font-size: inherit; }

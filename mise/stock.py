@@ -14,6 +14,7 @@ import sqlite3
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from . import foodtypes
 from .db import Database
 from .units import (
     BaseUnit,
@@ -318,6 +319,38 @@ class StockService:
         s.food_name = s.food_name or food_name
         return self.save_settings(s, user)
 
+    # ---- food types --------------------------------------------------------
+
+    def food_types(self) -> dict[str, str]:
+        """Types someone picked, by food id. Foods not in here go by foodtypes.guess."""
+        return {r["food_id"]: r["type"] for r in self.db.query("SELECT food_id, type FROM food_type")}
+
+    def food_type(self, food_id: str, food_name: str = "") -> tuple[str, bool]:
+        """(type, picked): the picked type, else a guess from the name."""
+        rows = self.db.query("SELECT type FROM food_type WHERE food_id = ?", (food_id,))
+        return (rows[0]["type"], True) if rows else (foodtypes.guess(food_name), False)
+
+    def set_food_type(self, food_id: str, food_name: str, food_type: str | None, user: str) -> tuple[str, bool]:
+        """Pick a food's type; None goes back to Mise's guess."""
+        try:
+            t = foodtypes.clean(food_type)
+        except ValueError as e:
+            raise StockError(str(e)) from e
+        name = food_name or "this food"
+        with self.db.tx() as conn:
+            if t is None:
+                conn.execute("DELETE FROM food_type WHERE food_id = ?", (food_id,))
+                summary = f"{name} is grouped by Mise's guess again ({foodtypes.guess(food_name)})"
+            else:
+                conn.execute(
+                    "INSERT INTO food_type (food_id, type) VALUES (?, ?) "
+                    "ON CONFLICT (food_id) DO UPDATE SET type = excluded.type",
+                    (food_id, t),
+                )
+                summary = f"Moved {name} to {t}"
+            self._log(conn, user, "settings", summary, [])
+        return self.food_type(food_id, food_name)
+
     # ---- recipe units -----------------------------------------------------
 
     def note_recipe_units(self, recipe_id: str, pairs) -> None:
@@ -437,6 +470,11 @@ class StockService:
             elif s.tracking == "presence":
                 for r in conn.execute("SELECT id FROM stock_item WHERE food_id = ?", (food_id,)).fetchall():
                     rec.delete(r["id"])
+                # Remember the food, so it stays in the pantry (and in Low / Out) instead of vanishing.
+                conn.execute(
+                    "INSERT OR IGNORE INTO food_settings (food_id, food_name) VALUES (?, ?)",
+                    (food_id, s.food_name or food_name),
+                )
                 text = summary or f"Marked {name} as out"
             else:
                 raise StockError(f"{name} is a staple, so it isn't counted")

@@ -27,6 +27,11 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with stock sensors
   for each counted food, *To put away*, *Running low*, *Use soon* and *Out of* counts, an Activity
   event for notifications (with Undo from the notification), and Undo / Sync buttons.
+- **Grouped by food type.** The pantry is split into collapsible sections (Baking, Grains & pasta,
+  Canned & jarred, Spices, Dairy & eggs, Produce…). Mise guesses each food's type from its name
+  (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
+  screen. A *Low / Out* section stays pinned on top, and search opens every section. Store aisles
+  stay in Mealie's food labels.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
