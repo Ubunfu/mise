@@ -156,6 +156,14 @@ MIGRATIONS: list[str] = [
         SELECT u.name FROM food_unit u WHERE u.food_id = barcode.food_id AND u.default_buy = 1
     ) WHERE package_text = '' AND food_id IS NOT NULL;
     """,
+    # 5: food types, for grouping the pantry list
+    """
+    -- A type someone picked for a food. Foods without a row get one guessed from their name.
+    CREATE TABLE food_type (
+        food_id TEXT PRIMARY KEY,
+        type TEXT NOT NULL
+    );
+    """,
 ]
 
 

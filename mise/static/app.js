@@ -451,20 +451,23 @@ async function loadFoods(q) {
   const box = $("#foods");
   if (!box) return;
   try {
-    const { foods } = await api(`/api/pantry${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    const { foods, types } = await api(`/api/pantry${q ? `?q=${encodeURIComponent(q)}` : ""}`);
     if (!foods.length) {
       box.innerHTML = q
         ? `<p class="empty">No food called “${esc(q)}” in Mealie.</p>`
         : `<p class="empty">Nothing tracked yet. Search for a food above to start, such as eggs or flour.</p>`;
       return;
     }
-    const groups = { quantity: [], presence: [], staple: [] };
-    foods.forEach((f) => groups[f.tracking].push(f));
-    const titles = { quantity: "Counted", presence: "Have or don't", staple: "Staples (always have)" };
-    box.innerHTML = Object.entries(groups)
-      .filter(([, list]) => list.length)
-      .map(([k, list]) => `<div class="section-title">${titles[k]}</div><ul class="list card">${list.map(foodRow).join("")}</ul>`)
-      .join("");
+    box.innerHTML = groupsHtml(foods, types, q);
+    box.querySelectorAll("details[data-group]").forEach((d) =>
+      d.addEventListener("toggle", () => { if (!q) setClosed(d.dataset.group, !d.open); }),
+    );
+    $("#foldall", box)?.addEventListener("click", () => {
+      const groups = [...box.querySelectorAll("details[data-group]")];
+      const close = groups.some((d) => d.open);
+      groups.forEach((d) => { d.open = !close; setClosed(d.dataset.group, close); });
+      $("#foldall", box).textContent = close ? "Open all" : "Close all";
+    });
     box.querySelectorAll("[data-food]").forEach((el) =>
       el.addEventListener("click", () => openFood(el.dataset.food)),
     );
@@ -487,16 +490,51 @@ async function loadFoods(q) {
   } catch (err) { box.innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
 }
 
+// Which pantry sections are closed, remembered on this phone. Search opens them all.
+const LOW_OUT = "__low_out";
+function closedGroups() { try { return new Set(JSON.parse(load("mise.closed") || "[]")); } catch { return new Set(); } }
+function setClosed(group, closed) {
+  const set = closedGroups();
+  closed ? set.add(group) : set.delete(group);
+  save("mise.closed", JSON.stringify([...set]));
+}
+
+function groupsHtml(foods, types, q) {
+  const closed = q ? new Set() : closedGroups();
+  const section = (key, title, list, cls = "") => `
+    <details class="group ${cls}" data-group="${esc(key)}" ${closed.has(key) ? "" : "open"}>
+      <summary><span class="gname">${esc(title)}</span><span class="count">${list.length}</span></summary>
+      <ul class="list card">${list.map(foodRow).join("")}</ul>
+    </details>`;
+  const html = [];
+  // Low / Out stays pinned on top; those foods also stay in their own section.
+  const urgent = q ? [] : foods.filter((f) => f.status === "low" || f.status === "out")
+    .sort((a, b) => (a.status === b.status ? 0 : a.status === "out" ? -1 : 1));
+  if (urgent.length) html.push(section(LOW_OUT, "Low / Out", urgent, "urgent"));
+  const byType = {};
+  foods.forEach((f) => (byType[f.food_type] ||= []).push(f));
+  const order = [...types, ...Object.keys(byType).filter((t) => !types.includes(t))];
+  const sections = order.filter((t) => byType[t]?.length);
+  if (!q && sections.length > 1) {
+    const anyOpen = sections.some((t) => !closed.has(t)) || (urgent.length && !closed.has(LOW_OUT));
+    html.push(`<div class="list-tools"><span class="muted">${foods.length} food${foods.length === 1 ? "" : "s"}</span>
+      <button class="link" id="foldall">${anyOpen ? "Close all" : "Open all"}</button></div>`);
+  }
+  sections.forEach((t) => html.push(section(t, t, byType[t])));
+  return html.join("");
+}
+
 function foodRow(f) {
-  const sub = f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
+  const sub = f.status === "low" ? "running low" : f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
     f.source === "mealie" ? "from Mealie’s on-hand" : "";
   let right;
+  const qcls = f.status === "low" ? "qty low" : f.status === "out" ? "qty out" : "qty";
   if (f.tracking === "quantity" && f.stepper) {
     right = `<div class="stepper"><button class="icon" data-step="${f.food_id}:-" aria-label="One less">−</button>
-      <span class="qty">${esc(f.display)}</span>
+      <span class="${qcls}">${esc(f.display)}</span>
       <button class="icon" data-step="${f.food_id}:+" aria-label="One more">+</button></div>`;
   } else if (f.tracking === "quantity") {
-    right = `<span class="qty">${esc(f.display)}</span>`;
+    right = `<span class="${qcls}">${esc(f.display)}</span>`;
   } else if (f.tracking === "presence") {
     right = `<button class="pill ${f.have ? "have" : "out"}" data-toggle="${f.food_id}:${f.have ? 1 : 0}">${f.have ? "Have" : "Out"}</button>`;
   } else {
@@ -526,6 +564,8 @@ async function openFood(foodId) {
   let data;
   try { data = await api(`/api/foods/${foodId}`); } catch (err) { return toast(err.message); }
   const { stock: st, settings: s, recipe_units: learned = [], unit_choices: choices = [] } = data;
+  const types = data.types || [];
+  if (data.food_type && !types.includes(data.food_type)) types.push(data.food_type);
   const seg = (name, opts, cur) =>
     `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const buys = (s.units || []).filter((u) => u.buy);
@@ -546,6 +586,15 @@ async function openFood(foodId) {
         <button class="ghost" data-act="set">Set to this</button>
       </div>` : st.tracking === "presence" ? `
       <div class="row-actions"><button data-act="${st.have ? "use" : "add"}">${st.have ? "Mark as out" : "Mark as on hand"}</button></div>` : ""}
+
+    <label for="ftype">Food type</label>
+    <select id="ftype">
+      ${types.map((t) => `<option ${t === data.food_type ? "selected" : ""}>${esc(t)}</option>`).join("")}
+      <option value="__new">New type…</option>
+    </select>
+    <div class="sub muted small-print">${data.food_type_picked
+      ? `You picked this. <button class="link" id="guessType">Let Mise guess instead</button>`
+      : "Mise's guess from the name. Pick another to change it."}</div>
 
     <div class="section-title">How Mise tracks it</div>
     ${seg("tracking", [["quantity", "Count it"], ["presence", "Have / don't"], ["staple", "Staple"]], s.tracking)}
@@ -661,6 +710,21 @@ async function openFood(foodId) {
         if (res) { closeSheet(); render(); }
       }),
     );
+    const setType = async (food_type) => {
+      try {
+        const r = await api(`/api/foods/${foodId}/type`, { method: "PUT", body: { food_type } });
+        toast(r.food_type_picked ? `Moved ${st.food_name} to ${r.food_type}` : `${st.food_name}: ${r.food_type} (Mise's guess)`);
+        openFood(foodId);
+        if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+      } catch (err) { toast(err.message); }
+    };
+    $("#ftype", el).addEventListener("change", (e) => {
+      if (e.target.value !== "__new") return setType(e.target.value);
+      const name = (prompt("Name the new food type (e.g. Baby food, Baking mixes)") || "").trim();
+      if (name) return setType(name);
+      e.target.value = data.food_type;
+    });
+    $("#guessType", el)?.addEventListener("click", () => setType(null));
     $("#starter", el)?.addEventListener("click", async () => {
       try {
         await api(`/api/foods/${foodId}/starter`, { method: "POST" });

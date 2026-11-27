@@ -3,6 +3,8 @@ uvicorn[standard]>=0.30
 httpx>=0.27
 zxing-cpp>=2.2
 pillow>=10
+paho-mqtt>=2
 
 [dev]
 pytest>=8
+numpy
