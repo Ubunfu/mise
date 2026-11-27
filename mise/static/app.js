@@ -400,8 +400,9 @@ function openMatch(b, mode) {
     <p class="muted">${known}</p>
     <label for="foodQ">Which food is it?</label>
     <div class="picks" id="picks">${b.suggestions.map(pick).join("")}</div>
-    <input id="foodQ" type="search" placeholder="Search your Mealie foods" autocomplete="off">
+    <input id="foodQ" type="search" placeholder="Search your Mealie foods, or type a new one" autocomplete="off">
     <div class="picks" id="found"></div>
+    <p class="chosen" id="chosen"></p>
     <div class="grid2">
       <div><label for="pkg">Package size</label>
         <input id="pkg" value="${esc(b.package_text)}" placeholder="e.g. 1 box, 4 sticks, 500 g"></div>
@@ -416,24 +417,45 @@ function openMatch(b, mode) {
     const choose = (btn) => {
       chosen = { id: btn.dataset.id, name: btn.dataset.name };
       el.querySelectorAll(".pick").forEach((p) => p.classList.toggle("on", p.dataset.id === chosen.id));
+      showChosen();
     };
     el.addEventListener("click", (e) => { const p = e.target.closest(".pick"); if (p) choose(p); });
+    const showChosen = () => {
+      $("#chosen", el).innerHTML = chosen ? `This is <b>${esc(chosen.name)}</b>` : "Pick a food above, or create one.";
+    };
+    showChosen();
     let t;
     $("#foodQ", el).addEventListener("input", (e) => {
       clearTimeout(t);
       const q = e.target.value.trim();
+      // Typing means the guess was wrong: don't quietly keep it.
+      if (q && chosen) { chosen = null; el.querySelectorAll(".pick").forEach((p) => p.classList.remove("on")); showChosen(); }
       t = setTimeout(async () => {
         if (!q) return ($("#found", el).innerHTML = "");
         try {
           const { foods } = await api(`/api/pantry?q=${encodeURIComponent(q)}`);
-          $("#found", el).innerHTML = foods.slice(0, 12).map((f) => pick({ id: f.food_id, name: f.food_name })).join("") ||
-            `<span class="muted">No food called “${esc(q)}” in Mealie.</span>`;
+          const exact = foods.find((f) => sameName(f.food_name, q));
+          if (exact && !chosen) { chosen = { id: exact.food_id, name: exact.food_name }; showChosen(); }
+          $("#found", el).innerHTML = foods.slice(0, 12).map((f) => pick({ id: f.food_id, name: f.food_name })).join("") +
+            (exact ? "" : `${foods.length ? "" : `<span class="muted">Mealie has no food called “${esc(q)}”.</span>`}
+              <button type="button" class="ghost small" id="createFood">+ Create “${esc(q)}”</button>`);
+          $("#createFood", el)?.addEventListener("click", async () => {
+            try {
+              const f = await createFood(q);
+              chosen = { id: f.food_id, name: f.food_name };
+              $("#found", el).innerHTML = pick(chosen);
+              showChosen();
+            } catch (err) { toast(err.message); }
+          });
         } catch (err) { $("#found", el).textContent = err.message; }
       }, 250);
     });
     $("#matchCancel", el).addEventListener("click", () => (mode === "putaway" ? showPutAway() : closeSheet()));
     $("#matchOk", el).addEventListener("click", async () => {
-      if (!chosen) return toast("Pick which food this is first");
+      if (!chosen) {
+        const typed = $("#foodQ", el).value.trim();
+        return toast(typed ? `Tap Create “${typed}”, or pick a food` : "Pick which food this is first");
+      }
       const packageText = $("#pkg", el).value.trim();
       const count = Math.max(1, parseInt($("#count", el)?.value || "1", 10) || 1);
       if (mode !== "putaway") return addScanned({ ...b, food_id: chosen.id }, count, packageText);
@@ -447,18 +469,41 @@ function openMatch(b, mode) {
   });
 }
 
+const sameName = (a, b) => (a || "").trim().replace(/\s+/g, " ").toLowerCase() === (b || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// A new Mealie food (or the one already called that). Returns { food_id, food_name, created }.
+async function createFood(name, addToPantry = false) {
+  const f = await api("/api/foods", { method: "POST", body: { name, add_to_pantry: addToPantry } });
+  toast(f.created ? `Created ${f.food_name} in Mealie` : `Mealie already has ${f.food_name}`);
+  return f;
+}
+
+function createRow(q) {
+  return `<div class="create card"><div class="grow"><b>Create “${esc(q)}”</b>
+    <div class="sub">Adds it to Mealie's foods and your pantry.</div></div>
+    <button class="small" id="createFood">Create</button></div>`;
+}
+
 async function loadFoods(q) {
   const box = $("#foods");
   if (!box) return;
   try {
     const { foods, types } = await api(`/api/pantry${q ? `?q=${encodeURIComponent(q)}` : ""}`);
-    if (!foods.length) {
-      box.innerHTML = q
-        ? `<p class="empty">No food called “${esc(q)}” in Mealie.</p>`
-        : `<p class="empty">Nothing tracked yet. Search for a food above to start, such as eggs or flour.</p>`;
+    const offerCreate = q && !foods.some((f) => sameName(f.food_name, q));
+    if (!foods.length && !q) {
+      box.innerHTML = `<p class="empty">Nothing tracked yet. Search for a food above to start, such as eggs or flour.</p>`;
       return;
     }
-    box.innerHTML = groupsHtml(foods, types, q);
+    box.innerHTML = (foods.length ? groupsHtml(foods, types, q) : `<p class="empty">Mealie has no food called “${esc(q)}”.</p>`) +
+      (offerCreate ? createRow(q) : "");
+    $("#createFood", box)?.addEventListener("click", async () => {
+      try {
+        const f = await createFood(q, true);
+        $("#q").value = "";
+        await loadFoods("");
+        openFood(f.food_id);
+      } catch (err) { toast(err.message); }
+    });
     box.querySelectorAll("details[data-group]").forEach((d) =>
       d.addEventListener("toggle", () => { if (!q) setClosed(d.dataset.group, !d.open); }),
     );
@@ -614,7 +659,25 @@ async function openFood(foodId) {
       </details>
     </div>
     <div class="row-actions"><button class="ghost" id="saveSettings">Save settings</button></div>
+
+    <div class="section-title">Name</div>
+    <div class="row-actions left">
+      <button class="ghost small" id="rename">Rename or change food</button>
+      ${data.in_pantry ? `<button class="ghost small danger" id="removeFood">Remove from pantry</button>` : ""}
+    </div>
   `, (el) => {
+    $("#rename", el).addEventListener("click", () => openChangeFood(foodId, st.food_name));
+    $("#removeFood", el)?.addEventListener("click", async () => {
+      const n = data.barcodes;
+      const codes = n ? ` and forgets its ${n === 1 ? "barcode" : `${n} barcodes`} (the next scan asks again)` : "";
+      if (!confirm(`Remove ${st.food_name} from your pantry?\n\nThis clears its stock and units${codes}. ` +
+        `The food stays in Mealie, since recipes may use it.`)) return;
+      try {
+        const r = await api(`/api/foods/${foodId}`, { method: "DELETE" });
+        toast(r.event.summary);
+        closeSheet(); render();
+      } catch (err) { toast(err.message); }
+    });
     const picks = { tracking: s.tracking };
     // Units being edited: the saved ones, plus (for a food never set up) its usual ones.
     const form = {
@@ -748,6 +811,66 @@ async function openFood(foodId) {
         });
         toast(`Saved ${st.food_name}`);
         if (quantity) openFood(foodId); else { closeSheet(); render(); }
+      } catch (err) { toast(err.message); }
+    });
+  });
+}
+
+// Rename a pantry food. Mealie foods are shared with recipes, so this doesn't rename the
+// Mealie food: it moves the pantry entry (stock, units, barcodes) to the food you pick,
+// creating it in Mealie when there's none by that name.
+function openChangeFood(foodId, current) {
+  let chosen = null;
+  const pick = (f) => `<button type="button" class="pick ${chosen?.id === f.id ? "on" : ""}" data-id="${esc(f.id)}" data-name="${esc(f.name)}">${esc(f.name)}</button>`;
+  openSheet(`
+    <h2>Rename ${esc(current)}</h2>
+    <label for="newName">What is it really?</label>
+    <input id="newName" type="search" value="${esc(current)}" autocomplete="off">
+    <div class="picks" id="found"></div>
+    <p class="muted small-print">Its stock, units and barcodes move to the food you pick, or to a new Mealie food
+      with the name you type. The Mealie food “${esc(current)}” stays as it is, since recipes may use it.</p>
+    <div class="row-actions">
+      <button class="ghost" id="changeCancel">Cancel</button>
+      <button id="changeOk" disabled>Rename</button>
+    </div>`, (el) => {
+    const input = $("#newName", el);
+    const ok = $("#changeOk", el);
+    const refresh = () => {
+      const typed = input.value.trim();
+      ok.disabled = !chosen && (!typed || sameName(typed, current));
+      ok.textContent = chosen ? `Move to ${chosen.name}` : typed && !sameName(typed, current) ? `Rename to “${typed}”` : "Rename";
+    };
+    el.addEventListener("click", (e) => {
+      const p = e.target.closest(".pick"); if (!p) return;
+      chosen = chosen?.id === p.dataset.id ? null : { id: p.dataset.id, name: p.dataset.name };
+      el.querySelectorAll(".pick").forEach((x) => x.classList.toggle("on", x.dataset.id === chosen?.id));
+      refresh();
+    });
+    let t;
+    input.addEventListener("input", () => {
+      chosen = null; refresh();
+      clearTimeout(t);
+      const q = input.value.trim();
+      t = setTimeout(async () => {
+        if (!q || sameName(q, current)) return ($("#found", el).innerHTML = "");
+        try {
+          const { foods } = await api(`/api/pantry?q=${encodeURIComponent(q)}`);
+          const others = foods.filter((f) => f.food_id !== foodId).slice(0, 12);
+          $("#found", el).innerHTML = others.length
+            ? `<span class="muted">Or is it one of these?</span>${others.map((f) => pick({ id: f.food_id, name: f.food_name })).join("")}`
+            : `<span class="muted">Mealie has no food called “${esc(q)}”, so Mise will create it.</span>`;
+        } catch (err) { $("#found", el).textContent = err.message; }
+      }, 250);
+    });
+    input.focus(); input.select();
+    $("#changeCancel", el).addEventListener("click", () => openFood(foodId));
+    ok.addEventListener("click", async () => {
+      const body = chosen ? { food_id: chosen.id } : { name: input.value.trim() };
+      try {
+        const r = await api(`/api/foods/${foodId}/move`, { method: "POST", body });
+        toast(r.created ? `${r.event.summary} (new in Mealie)` : r.event.summary);
+        if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+        openFood(r.food_id);
       } catch (err) { toast(err.message); }
     });
   });

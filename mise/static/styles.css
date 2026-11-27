@@ -232,3 +232,12 @@ html { scroll-padding: 120px 0 100px; }
 .qty.low { color: var(--warn); }
 .qty.out { color: var(--bad); }
 .small-print .link { padding: 0; font-size: inherit; }
+
+/* Creating, renaming and removing foods */
+.create { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 10px 0; }
+.create .grow { flex: 1; min-width: 0; }
+.create .sub { color: var(--muted); font-size: .85rem; }
+.chosen { margin: 4px 0 8px; font-size: .9rem; color: var(--muted); }
+.chosen b { color: var(--ink); }
+.row-actions.left > * { flex: 0 1 auto; }
+button.danger { color: var(--bad); border-color: var(--bad); }

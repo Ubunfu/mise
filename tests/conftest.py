@@ -60,10 +60,11 @@ class FakeMealie:
                        "tok-sam": {"id": "u2", "fullName": "Sam", "householdSlug": "home"}}
         self.lists = [{"id": str(uuid.uuid4()), "name": "Groceries"}]
         self.posted: list = []
-        self.foods = [FLOUR, BUTTER, EGGS, SALT, TOMATOES, CUMIN]
+        self.foods = [FLOUR, BUTTER, EGGS, SALT, TOMATOES, CUMIN]  # a fresh list; tests may add to it
         self.timeline: list[dict] = []
         self.items: list[dict] = []
         self.household_id = "hh-1"
+        self.created_foods: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         token = request.headers.get("authorization", "")[7:]
@@ -88,6 +89,14 @@ class FakeMealie:
             return httpx.Response(200, json=RECIPE)
         if path.startswith("/recipes/"):
             return httpx.Response(404, json={"detail": "not found"})
+        if path == "/foods" and request.method == "POST":
+            body = json.loads(request.content)
+            if any(f["name"] == body["name"] for f in self.foods):
+                return httpx.Response(400, json={"detail": "duplicate"})
+            f = {**food(body["name"]), "description": ""}
+            self.foods.append(f)
+            self.created_foods.append(f)
+            return httpx.Response(201, json=f)
         if path == "/foods":
             return httpx.Response(200, json={"items": self.foods})
         if path.startswith("/foods/"):

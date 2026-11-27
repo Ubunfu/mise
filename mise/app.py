@@ -101,6 +101,19 @@ class FoodTypeBody(BaseModel):
     """"Baking", or one you make up. Empty goes back to Mise's guess from the name."""
 
 
+class NewFoodBody(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    add_to_pantry: bool = False
+    """True also lists it in the pantry (as have/don't, out) so it shows up straight away."""
+
+
+class MoveBody(BaseModel):
+    food_id: str | None = None
+    """Another Mealie food this really is."""
+    name: str | None = Field(None, max_length=200)
+    """Or a name: an existing Mealie food with that name, else a new one."""
+
+
 class PutAwayChoice(BaseModel):
     item_id: str
     amount_text: str | None = None
@@ -235,6 +248,20 @@ def create_app(
             return s.food_name
         return as_user(user).food(food_id).get("name", "")
 
+    def find_or_create_food(user: User, name: str) -> tuple[dict, bool]:
+        """The Mealie food called `name` (any case), else a new one. (food, created)"""
+        name = " ".join(name.split())
+        if not name:
+            raise StockError("type a name for the food")
+        client = as_user(user)
+        key = name.casefold()
+        for f in client.foods():  # all of them: Mealie's search is fuzzy, this needs exact
+            if key in ((f.get("name") or "").casefold(), (f.get("pluralName") or "").casefold()):
+                return f, False
+        created = client.create_food(name)
+        stock.note(user.name, "settings", f"Created {name} in Mealie")
+        return created, True
+
     # ---- API -------------------------------------------------------------
 
     @app.get("/api/health")
@@ -301,11 +328,44 @@ def create_app(
         t, picked = stock.set_food_type(food_id, name, body.food_type, user.name)
         return {"food_type": t, "food_type_picked": picked, "types": foodtypes.ordered(stock.food_types().values())}
 
+    @app.post("/api/foods")
+    def create_food(user: UserDep, body: NewFoodBody) -> dict:
+        """Make a new Mealie food, or use the one already called that."""
+        f, created = find_or_create_food(user, body.name)
+        if body.add_to_pantry and not stock.has_record(f["id"]):
+            stock.save_settings(FoodSettings(food_id=f["id"], food_name=f.get("name", "")), user.name)
+        return {"food_id": f["id"], "food_name": f.get("name", ""), "created": created}
+
+    @app.post("/api/foods/{food_id}/move")
+    def move_food(user: UserDep, food_id: str, body: MoveBody) -> dict:
+        """This pantry entry is really another food (or should be called something else).
+
+        Moves its stock, units, type and barcodes to that Mealie food, making it first if
+        Mealie has no food by that name. The old Mealie food stays as it is for recipes.
+        """
+        old = food_name(user, food_id)
+        created = False
+        if body.food_id:
+            target = as_user(user).food(body.food_id)
+        elif body.name and body.name.strip():
+            target, created = find_or_create_food(user, body.name)
+        else:
+            raise StockError("pick a food or type a name")
+        moved = stock.move_food(food_id, target["id"], target.get("name", ""), user.name, old_name=old)
+        return {"food_id": target["id"], "food_name": target.get("name", ""), "created": created, **moved}
+
+    @app.delete("/api/foods/{food_id}")
+    def remove_food(user: UserDep, food_id: str) -> dict:
+        """Take a food out of Mise's pantry. The Mealie food itself stays, since recipes may use it."""
+        return stock.forget_food(food_id, user.name, food_name(user, food_id))
+
     @app.get("/api/foods/{food_id}")
     def food(user: UserDep, food_id: str) -> dict:
         name = food_name(user, food_id)
         t, picked = stock.food_type(food_id, name)
         return {
+            "in_pantry": stock.has_record(food_id),
+            "barcodes": stock.barcode_count(food_id),
             "food_type": t,
             "food_type_picked": picked,
             "types": foodtypes.ordered(stock.food_types().values()),

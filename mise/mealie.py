@@ -97,6 +97,10 @@ class MealieClient:
     def food(self, food_id: str) -> dict:
         return self._req("GET", f"/foods/{food_id}")
 
+    def create_food(self, name: str) -> dict:
+        """A new Mealie food (v3.31: POST /foods takes CreateIngredientFood, only name is required)."""
+        return self._req("POST", "/foods", json={"name": name})
+
     def units(self) -> list[dict]:
         return self._all("/units")
 

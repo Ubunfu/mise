@@ -32,6 +32,11 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
   screen. A *Low / Out* section stays pinned on top, and search opens every section. Store aisles
   stay in Mealie's food labels.
+- **New, renamed and removed foods.** When Mealie has no food by the name you type, on the scan
+  screen or in the pantry search, *Create* adds it to Mealie's foods. On a food's screen,
+  *Rename or change food* moves its stock, units and barcodes to another Mealie food (made new
+  if needed), and *Remove from pantry* clears it from Mise. Neither renames nor deletes the
+  Mealie food itself, since recipes may use it.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
