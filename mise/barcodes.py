@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 
 from .stock import StockError, StockService
-from .units import format_amount, normalize, parse_amount
+from .units import FoodUnit, format_amount, normalize, parse_amount, parse_quantity
 
 log = logging.getLogger("mise.barcodes")
 
@@ -216,18 +216,26 @@ def lookup(stock: StockService, off: OpenFoodFacts, code: str, foods: list[dict]
         "food_name": (food or {}).get("name", ""),
         "suggestions": [] if food else guess_foods(row["product_name"], foods),
     }
+    out["unit_name"] = row.get("unit_name") if food else None
     if food:
         s = stock.settings(food_id, out["food_name"])
         out["tracking"] = s.tracking
         out["base_unit"] = s.base_unit
-        out["amount"] = _amount(stock, food_id, out["food_name"], row["package_text"]) if s.tracking == "quantity" else None
+        out["amount"] = _amount(stock, food_id, out["food_name"], row) if s.tracking == "quantity" else None
+        out["amount_text"] = s.fmt(out["amount"]) if out["amount"] else ""
     return out
 
 
-def _amount(stock: StockService, food_id: str, food_name: str, text: str) -> float | None:
-    if not text:
-        return stock.settings(food_id, food_name).package_amount
-    return stock.amount_from_text(food_id, food_name, text)
+def _amount(stock: StockService, food_id: str, food_name: str, row: dict) -> float | None:
+    """How much one of this barcode's package is, in the food's base unit."""
+    s = stock.settings(food_id, food_name)
+    if row.get("unit_name"):
+        v = s.conversions.value_of(row["unit_name"])
+        if v:
+            return v
+    if row.get("package_text"):
+        return stock.amount_from_text(food_id, food_name, row["package_text"], s)
+    return s.package_amount
 
 
 def label(row: dict) -> str:
@@ -237,24 +245,73 @@ def label(row: dict) -> str:
     return f"{name} {row['package_text']}".strip() if row.get("package_text") else name
 
 
-def remember(stock: StockService, code: str, food_id: str, food_name: str, package: str | None) -> dict:
-    """Save which food a barcode is and how much is in it. Checks the amount converts first."""
+def remember(stock: StockService, code: str, food_id: str, food_name: str, package: str | None,
+             user: str = "Mise") -> dict:
+    """Save which food a barcode is and which of its buy units it is.
+
+    The package size ("454 g", "4" sticks, "1 box") picks the matching buy unit, or
+    becomes a new one, so the next scan, the Add screen and the shopping list all
+    know this size.
+    """
     code = clean_code(code)
     package = (package or "").strip()
     s = stock.settings(food_id, food_name)
+    unit_name = None
     if s.tracking == "quantity":
-        if not package and not s.package_amount:
-            raise BarcodeError(f"how much {food_name or 'food'} is in this package?")
+        if not package and not s.default_buy:
+            raise BarcodeError(_how_much(s, food_name))
         if package:
-            stock.amount_from_text(food_id, food_name, package)  # raises a readable error if it doesn't convert
+            amount = stock.amount_from_text(food_id, food_name, package, s)  # raises a readable error
+            unit_name = _buy_unit_for(stock, s, package, amount, user)
+        else:
+            unit_name = s.default_buy.name  # type: ignore[union-attr]
     with stock.db.tx() as conn:
         conn.execute(
-            """INSERT INTO barcode (code, food_id, package_text) VALUES (?, ?, ?)
+            """INSERT INTO barcode (code, food_id, package_text, unit_name) VALUES (?, ?, ?, ?)
                ON CONFLICT (code) DO UPDATE SET food_id = excluded.food_id, package_text = excluded.package_text,
-                   updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')""",
-            (code, food_id, package),
+                   unit_name = excluded.unit_name, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')""",
+            (code, food_id, package, unit_name),
         )
     return known(stock, code)  # type: ignore[return-value]
+
+
+def _how_much(s, food_name: str) -> str:
+    """Ask in what the food is counted in: "how many sticks are in this package?"."""
+    from .stock import count_label
+
+    if s.stepper_like:
+        return f"how many {count_label(s)} are in this package?"
+    return f"how much {food_name or 'food'} is in this package?"
+
+
+def _buy_unit_for(stock: StockService, s, text: str, amount: float, user: str) -> str:
+    """The buy unit this size is: an existing one within 3%, else a new one named after the size."""
+    conv = s.conversions
+    for u in s.units:
+        v = conv.value_of(u.name)
+        if u.buy and v and abs(v - amount) <= 0.03 * v:
+            return u.name
+    whole = conv.find(text)
+    qty, rest = parse_quantity(text) or (1.0, "")
+    if whole is not None:
+        name = whole.name  # "5 lb bag"
+    elif not rest:
+        name = f"{qty:g}-pack"  # a bare count: 12 of what it's counted in
+    elif conv.find(rest) is not None and qty == 1:
+        name = conv.find(rest).name  # type: ignore[union-attr]  # "1 stick"
+    elif conv.find(rest) is not None:
+        name = f"{qty:g}-{conv.find(rest).name} pack"  # type: ignore[union-attr]
+    else:
+        name = f"{qty:g} {rest}"  # "454 g", "16 oz"
+    existing = conv.find(name)
+    if existing is not None:
+        s.units = [FoodUnit(u.name, u.amount, u.of, True, u.recipe, u.default_buy, u.plural) if u is existing else u
+                   for u in s.units]
+    else:
+        of = (conv.find(rest).name if rest and conv.find(rest) else rest) or s.count_unit or s.base_unit  # type: ignore[union-attr]
+        s.units = [*s.units, FoodUnit(name, qty, of, buy=True)]
+    stock.save_settings(s, user)
+    return name
 
 
 def add_scanned(stock: StockService, user: str, code: str, food_id: str, food_name: str, count: int = 1) -> dict:
@@ -271,10 +328,8 @@ def add_scanned(stock: StockService, user: str, code: str, food_id: str, food_na
         raise BarcodeError(f"{name} is a staple, so Mise doesn't count it")
     if s.tracking == "presence":
         return stock.apply_batch(user, "bought", f"Scanned {what}: {name} on hand", presents=[food_id])
-    each = _amount(stock, food_id, name, row["package_text"])
+    each = _amount(stock, food_id, name, row)
     if not each:
-        raise BarcodeError(f"how much {name} is in this package?")
+        raise BarcodeError(_how_much(s, name))
     total = each * count
-    return stock.apply_batch(
-        user, "bought", f"Scanned {what}: {format_amount(total, s.base_unit)} {name}", adds=[(food_id, total)]
-    )
+    return stock.apply_batch(user, "bought", f"Scanned {what}: {s.fmt(total)} {name}", adds=[(food_id, total)])

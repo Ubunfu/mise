@@ -194,3 +194,23 @@ html { scroll-padding: 120px 0 100px; }
 .pick.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
 .list .sub.ok { color: var(--ok); }
 .small-print { font-size: .82rem; }
+
+/* Per-food units on the food sheet */
+.quick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.units { padding: 0; overflow: hidden; }
+.unit-row { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.unit-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.unit-line input, .unit-line select { padding: 8px; }
+.unit-line .u-name { flex: 1 1 4rem; min-width: 3.5rem; width: auto; }
+.unit-line .u-amt { width: 3.6rem; flex: 0 0 3.6rem; text-align: center; }
+.unit-line select { width: auto; flex: 0 1 5.5rem; min-width: 4rem; }
+.unit-line input[type="radio"] { width: auto; flex: 0 0 auto; margin: 0 2px 0 0; accent-color: var(--accent); }
+.unit-line .u-del { flex: 0 0 auto; width: 30px; height: 30px; font-size: 1rem; background: none; color: var(--muted); }
+.unit-row .sub { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+.unit-row.learned .unit-line .sub { margin: 0; }
+.sub.warn { color: var(--warn); }
+.pad { display: block; padding: 10px 12px; margin: 0; }
+.advanced { margin-top: 14px; }
+.advanced summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
+#count { margin-bottom: 8px; }
+.unit-row .sub.ok { color: var(--ok); }

@@ -23,8 +23,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
-from .stock import EPS, StockError, StockService
-from .units import format_amount
+from .stock import EPS, StockError, StockService, count_label
 
 log = logging.getLogger("mise.homeassistant")
 
@@ -285,6 +284,7 @@ class HomeAssistantBridge:
         return out
 
     def food_discovery(self, food_id: str, name: str, base_unit: str) -> dict:
+        """``base_unit`` is g, ml or piece, or a food's own count unit ("sticks") shown as is."""
         c = self._base(f"food_{food_id}", f"{name} stock", "mdi:food-variant")
         c.update(
             state_topic=self.food_topic(food_id),
@@ -294,7 +294,10 @@ class HomeAssistantBridge:
             state_class="measurement",
             suggested_display_precision=0,
         )
-        if HA_UNIT[base_unit]:
+        if base_unit not in HA_UNIT:
+            c["unit_of_measurement"] = base_unit
+            c["suggested_display_precision"] = 1
+        elif HA_UNIT[base_unit]:
             c["unit_of_measurement"] = HA_UNIT[base_unit]
             c["device_class"] = HA_DEVICE_CLASS[base_unit]
         return c
@@ -333,11 +336,12 @@ class HomeAssistantBridge:
                 qty = fs.quantity or 0
                 is_low = bool(s.min_amount) and qty < s.min_amount - EPS
                 if is_low and fs.have:
-                    low.append({"food": name, "have": fs.display, "low_below": format_amount(s.min_amount, s.base_unit)})
+                    low.append({"food": name, "have": fs.display, "low_below": s.fmt(s.min_amount)})
                 foods[food_id] = {
                     "name": name,
-                    "base_unit": s.base_unit,
-                    "quantity": round(qty, 2),
+                    # Counted in its own unit (sticks, cups): Home Assistant gets that, not millilitres.
+                    "base_unit": count_label(s) if s.count_unit else s.base_unit,
+                    "quantity": round(qty / s.conversions.count_value, 2) if s.count_unit else round(qty, 2),
                     "display": fs.display,
                     "package": s.package_label or "",
                     "running_low": is_low or not fs.have,

@@ -3,7 +3,7 @@ import pytest
 from mise.check import check_recipe, shortfall_items
 from mise.stock import FoodSettings
 
-from .conftest import BUTTER, CAN, CUMIN, EGGS, FLOUR, RECIPE, SALT, TOMATOES, food, ing
+from .conftest import BUTTER, CAN, CUMIN, EGGS, FLOUR, RECIPE, SALT, TOMATOES, food, ing, pkg
 
 
 def by_name(check):
@@ -12,8 +12,7 @@ def by_name(check):
 
 @pytest.fixture
 def stocked(stock):
-    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", package_amount=907.18,
-                                     package_label="2 lb bag"), "Ryan")
+    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", units=[pkg("2 lb bag", 907.18, "g")]), "Ryan")
     stock.add(FLOUR["id"], 288, "Ryan")  # 2.4 cups at 120 g/cup
     stock.save_settings(FoodSettings(EGGS["id"], "Egg", "quantity", "piece"), "Ryan")
     stock.add(EGGS["id"], 6, "Ryan")
@@ -37,7 +36,7 @@ def test_check(stocked):
     assert lines["Salt"].status == "staple"
     # "1 can" doesn't convert without a per-food override.
     assert lines["Tomatoes"].status == "cant_check"
-    assert "usual package size" in lines["Tomatoes"].reason
+    assert "add “can” to its units" in lines["Tomatoes"].reason
     # Unknown to Mise: falls back to Mealie's on-hand flag.
     assert lines["Cumin"].status == "enough" and lines["Cumin"].source == "mealie"
     assert lines["a pinch of love"].status == "cant_check"
@@ -81,7 +80,7 @@ def test_can_of_a_food_counted_in_pieces(stock):
 
 def test_can_uses_the_usual_package_size(stocked):
     # Tomatoes stored in grams: once the usual package (a 400 g can) is set, "1 can" checks.
-    stocked.save_settings(FoodSettings(TOMATOES["id"], "Tomatoes", "quantity", "g", package_amount=400), "Ryan")
+    stocked.save_settings(FoodSettings(TOMATOES["id"], "Tomatoes", "quantity", "g", units=[pkg("package", 400, "g")]), "Ryan")
     line = by_name(check_recipe(RECIPE, stocked, household_slug="home"))["Tomatoes"]
     assert line.status == "enough"
     assert line.need_base == 400 and line.have_text == "2 can"

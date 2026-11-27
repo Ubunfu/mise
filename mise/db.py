@@ -106,6 +106,56 @@ MIGRATIONS: list[str] = [
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     );
     """,
+    # 4: per-food units (how it's bought, counted and cooked with)
+    """
+    -- One food's own units, each defined by another: 1 box = 4 stick, 1 stick = 0.5 cup.
+    CREATE TABLE food_unit (
+        food_id TEXT NOT NULL,
+        name TEXT NOT NULL,                 -- singular, lowercase: "box", "2 lb bag"
+        plural TEXT,                        -- when it isn't name + s
+        amount REAL,                        -- one of this is `amount` of `of_unit`; NULL for a known unit
+        of_unit TEXT,                       -- another of this food's units, or a standard one (cup, lb, g)
+        buy INTEGER NOT NULL DEFAULT 0,     -- bought like this
+        recipe INTEGER NOT NULL DEFAULT 0,  -- recipes ask for it
+        default_buy INTEGER NOT NULL DEFAULT 0,
+        position INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (food_id, name)
+    );
+
+    -- What stock is shown and counted in; NULL keeps the base unit (g, ml, piece).
+    -- package_amount, package_label and unit_overrides are no longer read: they move to food_unit here.
+    ALTER TABLE food_settings ADD COLUMN count_unit TEXT;
+
+    INSERT OR IGNORE INTO food_unit (food_id, name, amount, of_unit, recipe, position)
+        SELECT fs.food_id, lower(trim(j.key)), j.value, fs.base_unit, 1, 10
+        FROM food_settings fs, json_each(fs.unit_overrides) j
+        WHERE fs.unit_overrides IS NOT NULL AND json_valid(fs.unit_overrides);
+
+    INSERT OR IGNORE INTO food_unit (food_id, name, amount, of_unit, buy, default_buy, position)
+        SELECT food_id,
+            CASE
+                WHEN trim(COALESCE(package_label, '')) = '' THEN 'package'
+                WHEN trim(package_label) NOT GLOB '*[^0-9]*' THEN trim(package_label) || '-pack'
+                ELSE lower(trim(package_label))
+            END,
+            package_amount, base_unit, 1, 1, 0
+        FROM food_settings WHERE package_amount IS NOT NULL AND package_amount > 0;
+
+    -- Which of a food's units recipes in Mealie use, learned as recipes are checked.
+    CREATE TABLE recipe_unit (
+        food_id TEXT NOT NULL,
+        unit_name TEXT NOT NULL,            -- Mealie unit name, lowercase; '' for none ("2 eggs")
+        recipe_id TEXT NOT NULL,
+        seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (food_id, unit_name, recipe_id)
+    );
+
+    -- A remembered barcode is one of the food's buy units.
+    ALTER TABLE barcode ADD COLUMN unit_name TEXT;
+    UPDATE barcode SET unit_name = (
+        SELECT u.name FROM food_unit u WHERE u.food_id = barcode.food_id AND u.default_buy = 1
+    ) WHERE package_text = '' AND food_id IS NOT NULL;
+    """,
 ]
 
 

@@ -2,6 +2,8 @@ import pytest
 
 from mise.stock import FoodSettings, StockError
 
+from .conftest import pkg
+
 
 def qty(stock, fid):
     return stock.food_stock(fid).quantity
@@ -73,8 +75,8 @@ def test_staples_are_not_counted(stock):
 
 def test_switch_presence_to_quantity_uses_package(stock):
     stock.add("butter", None, "Ryan", food_name="Butter")
-    stock.save_settings(FoodSettings("butter", "Butter", "quantity", "g", package_amount=454), "Ryan")
-    assert qty(stock, "butter") == 454
+    stock.save_settings(FoodSettings("butter", "Butter", "quantity", "g", units=[pkg("package", 454, "g")]), "Ryan")
+    assert qty(stock, "butter") == pytest.approx(454)
     stock.save_settings(FoodSettings("butter", "Butter", "presence"), "Ryan")
     assert stock.food_stock("butter").have
 

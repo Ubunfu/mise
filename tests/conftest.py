@@ -152,3 +152,10 @@ def client(db, fake, off_fake):
     c = TestClient(app)
     c.headers["Authorization"] = "Bearer tok-ryan"
     return c
+
+
+def pkg(name, amount, of):
+    """A food's default buy unit, the way the old single "usual package" was."""
+    from mise.units import FoodUnit
+
+    return FoodUnit(name, amount, of, buy=True, default_buy=True)

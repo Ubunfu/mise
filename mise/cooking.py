@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .check import check_recipe
 from .stock import EPS, StockService
-from .units import format_amount, from_base, unit_label
+from .units import from_base, unit_label
 
 
 def _fmt(q: float) -> str:
@@ -44,7 +44,7 @@ def deduct_recipe(
         if shown:
             parts.append(f"{_fmt(shown)} {unit_label(line.unit)} {line.food_name}".replace("  ", " "))
         else:
-            parts.append(f"{format_amount(take, settings.base_unit)} {line.food_name}")
+            parts.append(f"{settings.fmt(take)} {line.food_name}")
 
     detail = ", ".join(parts) if parts else "nothing counted"
     summary = f"Cooked {check.name}: {detail}"

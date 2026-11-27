@@ -17,11 +17,12 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   taken, with Undo. Have/out foods (a jar of cumin) aren't used up by one recipe, and staples
   are never counted.
 - **Shopping puts it back.** Items you check off on Mealie's shopping list land in a put-away
-  tray with a suggested amount (the item's own quantity, or its usual package). Confirm or fix
+  tray with a suggested amount (the item's own quantity, or that many of the food's usual size). Confirm or fix
   them on the Put away screen; anything left for a day goes in with the suggestion.
 - **Barcodes.** Tap *Scan* and photograph a barcode (or type its number). Mise looks the product
   up on [Open Food Facts](https://world.openfoodfacts.org), asks once which Mealie food it is and
-  how much is in it (“500 g”, converted to the food's unit), and remembers. After that the same
+  how much is in it (“454 g”, “4” sticks, “1 box”), and remembers it as one of the sizes you buy
+  that food in. After that the same
   barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
 - **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with stock sensors
   for each counted food, *To put away*, *Running low*, *Use soon* and *Out of* counts, an Activity
@@ -47,13 +48,32 @@ phone (PWA) ──► Mise :9925 ──► Mealie API (/api)
 - Foods and units are always Mealie's IDs, so names never drift apart.
 - For foods Mise doesn't track yet, the recipe check falls back to Mealie's own on-hand flag.
 
-### Unit conversion
+### Units: how it's bought, counted and cooked with
 
-Every counted food is stored in one base unit. Recipe units convert on the way in and out:
-cups ↔ grams via the food's **grams per cup**, and “2 eggs” or “3 cloves” ↔ grams via **grams per
-piece**. Containers (“1 can”, “2 jars”, “a bag”) mean the food's **usual package size** when it has
-one, otherwise one piece for a food counted in pieces. Common foods (flour, sugar, butter, rice,
-milk, eggs, onions…) come pre-filled.
+Each counted food has its own short list of units, each one defined by another unit you know,
+never by grams you'd have to look up. Butter, for example:
+
+| Role | Butter |
+| --- | --- |
+| **You buy it as** (one or more; the dotted one is the usual size) | 1 box = 4 sticks |
+| **Keep count in** (exactly one) | stick, defined as 1 stick = ½ cup |
+| **Recipes use** | stick, cup, tablespoon (the last two need nothing: Mise knows 16 tbsp to a cup) |
+
+Mise follows the chain (box → stick → cup → tbsp), so stock shows as “6.5 sticks”, a recipe's
+“4 tbsp” takes half a stick, and a shortfall goes on the shopping list as whole boxes. A bare
+number you type means the count unit (“3” is three sticks); “2 boxes”, “1 1/2 cups” and “500 g”
+work too.
+
+- **Starter set.** Common foods (butter, eggs, flour, sugar, milk, onions, garlic…) come set up
+  with US units. A food set up before this shows a *Use the usual setup?* button instead of
+  changing on its own.
+- **Recipes teach it.** Every recipe Mise checks records which units it uses for each food. The
+  food's *Recipes use* section lists them, and asks “1 pat = ?” for any it can't convert yet.
+- **Grams in the background.** Underneath, stock is kept in grams, millilitres or pieces, picked
+  from the count unit, so changing the count unit never changes how much you have. Grams per
+  cup and grams per piece (pre-filled for common foods, under *Weight*) are only needed to link
+  a barcode's “454 g” to sticks.
+- Containers in recipes (“1 can”, “a bag”) mean the food's unit of that name, else its usual size.
 
 ## Run it on TrueNAS SCALE
 
@@ -166,7 +186,7 @@ install in Home Assistant beyond the broker.
 
 | Entity | What it is |
 |---|---|
-| `sensor.mise_<food>_stock` | One per counted food, in g, mL or pieces. Attributes: `display` (“1.2 kg”), `package`, `running_low`, `use_by` |
+| `sensor.mise_<food>_stock` | One per counted food, in g, mL or pieces. Attributes: `display` (“6.5 sticks”), `package`, `running_low`, `use_by` |
 | `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen; `items` lists them |
 | `sensor.mise_running_low` | Counted foods below their *Running low below* amount (set it in the food's settings); `foods` lists them |
 | `sensor.mise_use_soon` | Foods with a use-by date in the next 3 days; `details` has the dates |

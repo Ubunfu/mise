@@ -1,14 +1,15 @@
 """The put-away tray: shopping-list items checked off in Mealie, waiting to go into stock.
 
 Each item gets a suggested amount: the item's own quantity and unit when they
-convert, otherwise its quantity in usual packages. You confirm or fix amounts on
+convert, otherwise its quantity of the buy unit its note names ("box"), else of
+the food's default buy unit. You confirm or fix amounts on
 the Put away screen; anything left for 24 hours goes in with the suggestion.
 """
 
 from __future__ import annotations
 
 from .stock import EPS, StockError, StockService
-from .units import format_amount, to_base, unit_label
+from .units import food_unit_for, to_base, unit_label, unit_phrase
 
 AUTO_APPLY_HOURS = 24
 
@@ -25,26 +26,30 @@ def suggest(item: dict, stock: StockService) -> tuple[str, float | None, str]:
     if s.tracking == "presence":
         return "pending", None, "on hand"
 
+    conv = s.conversions
     qty = float(item.get("quantity") or 0) or 1.0
     unit = item.get("unit")
+    # Shortfalls Mise adds are "N" with the buy unit in the note ("box"), and no Mealie unit.
+    noted = food_unit_for({"name": (item.get("note") or "").strip()}, conv) if not unit else None
+    buy = noted or s.default_buy
     amount = None
     if unit:
-        amount = to_base(qty, unit, s.conversions)
-    elif s.package_amount:
-        # Shortfalls Mise adds are "N × package", with no unit.
-        amount = qty * s.package_amount
+        amount = to_base(qty, unit, conv)
+    elif buy is not None:
+        amount = qty * (conv.value_of(buy.name) or 0) or None
     elif s.base_unit == "piece":
-        amount = qty
+        amount = qty * conv.count_value
     if amount is None and s.package_amount:
+        buy, qty = s.default_buy, 1.0
         amount = s.package_amount
     if amount is None:
         return "pending", None, ""
-    if unit:
+    if unit and to_base(qty, unit, conv) is not None:
         text = f"{qty:g} {unit_label(unit)}".strip()
-    elif s.package_amount and s.package_label:
-        text = f"{qty:g} × {s.package_label}" if qty != 1 else s.package_label
+    elif buy is not None:
+        text = unit_phrase(qty, buy.name, buy.plural)
     else:
-        text = format_amount(amount, s.base_unit)
+        text = s.fmt(amount)
     return "pending", amount, text
 
 
@@ -97,6 +102,13 @@ def pending(stock: StockService) -> list[dict]:
         s = stock.settings(d["food_id"], d["food_name"]) if d["food_id"] else None
         d["tracking"] = s.tracking if s else None
         d["base_unit"] = s.base_unit if s else None
+        d["count_label"] = None
+        d["buy_units"] = []
+        if s and s.tracking == "quantity":
+            from .stock import count_label
+
+            d["count_label"] = count_label(s)
+            d["buy_units"] = [u.name for u in s.units if u.buy]
         d["needs_amount"] = d["tracking"] == "quantity" and d["suggested_amount"] is None
         out.append(d)
     return out
@@ -127,11 +139,11 @@ def apply(stock: StockService, user: str, choices: list[dict], *, kind: str = "b
             names.append(name)
         elif s.tracking == "quantity":
             text = (c.get("amount_text") or "").strip()
-            amount = stock.amount_from_text(row["food_id"], name, text) if text else row["suggested_amount"]
+            amount = stock.amount_from_text(row["food_id"], name, text, s) if text else row["suggested_amount"]
             if amount is None or amount <= EPS:
                 raise StockError(f"how much {name} did you buy?")
             adds.append((row["food_id"], amount))
-            names.append(f"{format_amount(amount, s.base_unit)} {name}")
+            names.append(f"{s.fmt(amount)} {name}")
         applied.append(row["item_id"])
 
     event = None
