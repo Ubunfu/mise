@@ -422,6 +422,55 @@ class StockService:
             )
         )
 
+    def barcode_count(self, food_id: str) -> int:
+        return self.db.query("SELECT COUNT(*) AS n FROM barcode WHERE food_id = ?", (food_id,))[0]["n"]
+
+    # ---- moving and removing pantry foods ---------------------------------
+
+    # Tables whose rows belong to one pantry food. recipe_unit stays put: it says
+    # which units recipes use for the Mealie food, and those recipes don't change.
+    _FOOD_TABLES = ("food_settings", "food_unit", "stock_item", "food_type")
+
+    def move_food(self, old_id: str, new_id: str, new_name: str, user: str, old_name: str = "") -> dict:
+        """Make this pantry entry a different Mealie food: its stock, units, type and barcodes go with it.
+
+        The old Mealie food isn't touched, since recipes may use it.
+        """
+        if old_id == new_id:
+            raise StockError(f"this is already {new_name or 'that food'}")
+        if self.has_record(new_id):
+            raise StockError(
+                f"{new_name or 'that food'} is already in your pantry; remove one of them first, "
+                "then add its stock to the other"
+            )
+        old_name = old_name or self.settings(old_id).food_name or "this food"
+        with self.db.tx() as conn:
+            for table in self._FOOD_TABLES:
+                conn.execute(f"UPDATE {table} SET food_id = ? WHERE food_id = ?", (new_id, old_id))
+            conn.execute("UPDATE food_settings SET food_name = ? WHERE food_id = ?", (new_name, new_id))
+            codes = conn.execute("UPDATE barcode SET food_id = ? WHERE food_id = ?", (new_id, old_id)).rowcount
+            event = self._log(conn, user, "settings", f"Changed {old_name} to {new_name}", [])
+        return {"event": event, "barcodes": codes}
+
+    def forget_food(self, food_id: str, user: str, food_name: str = "") -> dict:
+        """Take a food out of Mise's pantry. The Mealie food stays, for recipes.
+
+        Its barcodes forget which food they are, so the next scan asks again.
+        """
+        name = food_name or self.settings(food_id).food_name or "this food"
+        with self.db.tx() as conn:
+            rows = sum(
+                conn.execute(f"DELETE FROM {table} WHERE food_id = ?", (food_id,)).rowcount
+                for table in self._FOOD_TABLES
+            )
+            codes = conn.execute(
+                "UPDATE barcode SET food_id = NULL, unit_name = NULL WHERE food_id = ?", (food_id,)
+            ).rowcount
+            if not rows and not codes:
+                raise StockError(f"{name} isn't in Mise's pantry")
+            event = self._log(conn, user, "settings", f"Removed {name} from the pantry", [])
+        return {"event": event, "barcodes": codes}
+
     # ---- changing stock -------------------------------------------------
 
     def add(

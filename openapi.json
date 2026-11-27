@@ -211,7 +211,164 @@
         }
       }
     },
+    "/api/foods": {
+      "post": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Create Food",
+        "description": "Make a new Mealie food, or use the one already called that.",
+        "operationId": "create_food_api_foods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFoodBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Food Api Foods Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
+    "/api/foods/{food_id}/move": {
+      "post": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Move Food",
+        "description": "This pantry entry is really another food (or should be called something else).\n\nMoves its stock, units, type and barcodes to that Mealie food, making it first if\nMealie has no food by that name. The old Mealie food stays as it is for recipes.",
+        "operationId": "move_food_api_foods__food_id__move_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "food_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Food Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Move Food Api Foods  Food Id  Move Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/foods/{food_id}": {
+      "delete": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Remove Food",
+        "description": "Take a food out of Mise's pantry. The Mealie food itself stays, since recipes may use it.",
+        "operationId": "remove_food_api_foods__food_id__delete",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "food_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Food Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Remove Food Api Foods  Food Id  Delete"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "Pantry"
@@ -1348,6 +1505,55 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "MoveBody": {
+        "properties": {
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "title": "MoveBody"
+      },
+      "NewFoodBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "add_to_pantry": {
+            "type": "boolean",
+            "title": "Add To Pantry",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "NewFoodBody"
       },
       "PutAwayBody": {
         "properties": {
