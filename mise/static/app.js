@@ -403,9 +403,9 @@ function openMatch(b, mode) {
     <input id="foodQ" type="search" placeholder="Search your Mealie foods" autocomplete="off">
     <div class="picks" id="found"></div>
     <div class="grid2">
-      <div><label for="pkg">In one package</label>
+      <div><label for="pkg">Package size</label>
         <input id="pkg" value="${esc(b.package_text)}" placeholder="e.g. 1 box, 4 sticks, 500 g"></div>
-      ${mode === "putaway" ? "" : `<div><label for="count">How many</label>
+      ${mode === "putaway" ? "" : `<div><label for="count">How many did you buy?</label>
         <input id="count" type="number" min="1" max="99" value="1" inputmode="numeric"></div>`}
     </div>
     <p class="muted small-print">Mise remembers this, so next time the barcode goes straight in.</p>
