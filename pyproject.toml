@@ -1,6 +1,6 @@
 [project]
 name = "mise"
-version = "0.4.0"
+version = "0.5.0"
 description = "Pantry quantities for Mealie: stock, enough-or-short per recipe, shortfalls to the shopping list."
 readme = "README.md"
 requires-python = ">=3.12"

@@ -14,7 +14,7 @@ from mise.mealie import MealieClient
 from mise.stock import FoodSettings
 from mise.sync import Syncer
 
-from .conftest import BUTTER, CUMIN, EGGS, FLOUR, RECIPE, SALT, TBSP
+from .conftest import BUTTER, CUMIN, EGGS, FLOUR, RECIPE, SALT, TBSP, pkg
 
 LB = {"id": str(uuid.uuid4()), "name": "pound", "abbreviation": "lb"}
 
@@ -37,8 +37,7 @@ def syncer(stock, mealie):
 
 @pytest.fixture
 def stocked(stock):
-    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", package_amount=907.18,
-                                     package_label="2 lb bag"), "Ryan")
+    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", units=[pkg("2 lb bag", 907.18, "g")]), "Ryan")
     stock.add(FLOUR["id"], 907.18, "Ryan")
     stock.save_settings(FoodSettings(EGGS["id"], "Egg", "quantity", "piece"), "Ryan")
     stock.add(EGGS["id"], 12, "Ryan")

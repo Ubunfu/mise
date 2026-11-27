@@ -59,9 +59,9 @@ def test_natural_pieces_and_plurals():
 
 
 def test_why_unconvertible():
-    assert "grams per piece" in why_unconvertible({"name": "clove"}, FoodConversions("g"), "Garlic")
-    assert "grams per cup" in why_unconvertible({"name": "cup"}, FoodConversions("piece", grams_per_piece=5), "Garlic")
-    assert "package size" in why_unconvertible({"name": "can"}, FoodConversions("g"), "Tomatoes")
+    assert "1 clove = …" in why_unconvertible({"name": "clove"}, FoodConversions("g"), "Garlic")
+    assert "1 cup = …" in why_unconvertible({"name": "cup"}, FoodConversions("piece", grams_per_piece=5), "Garlic")
+    assert "add “can” to its units" in why_unconvertible({"name": "can"}, FoodConversions("g"), "Tomatoes")
     assert "doesn't know" in why_unconvertible({"name": "smidgen"}, FoodConversions("g"), "Salt")
 
 

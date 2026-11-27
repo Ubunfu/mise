@@ -8,8 +8,8 @@ from typing import Any
 
 from .stock import EPS, StockService
 from .units import (
-    format_amount,
     from_base,
+    normalize,
     round_up_nicely,
     to_base,
     unit_label,
@@ -122,6 +122,12 @@ def check_recipe(
         g = groups.setdefault(food["id"], {"food": food, "parts": []})
         g["parts"].append(((ing.get("quantity") or 0) * scale, ing.get("unit"), text))
 
+    # Learn which units recipes use for each food, for its settings screen.
+    stock.note_recipe_units(
+        recipe.get("id", ""),
+        [(fid, normalize((p[1] or {}).get("name"))) for fid, g in groups.items() for p in g["parts"] if p[0]],
+    )
+
     lines: list[Line] = []
     for food_id, g in groups.items():
         food = g["food"]
@@ -181,7 +187,7 @@ def _check_food(food_id: str, food: dict, parts: list, stock: StockService, hous
             line.status = "cant_check"
             line.reason = why_unconvertible(unit, conv, name)
             line.need_text = ", ".join(texts)
-            line.have_text = format_amount(stock.food_stock(food_id, name).quantity or 0, settings.base_unit)
+            line.have_text = settings.fmt(stock.food_stock(food_id, name).quantity or 0)
             return line
         need += b
 
@@ -192,7 +198,7 @@ def _check_food(food_id: str, food: dict, parts: list, stock: StockService, hous
     if have <= EPS and need > EPS:
         line.status = "missing"
 
-    # Show amounts in the recipe's unit when there is one, else the base unit.
+    # Show amounts in the recipe's unit when there is one, else what the food is counted in.
     if first_unit and from_base(1, first_unit, conv):
         line.quantity = from_base(need, first_unit, conv) or 0
         line.need_text = _with_unit(line.quantity, first_unit)
@@ -200,9 +206,9 @@ def _check_food(food_id: str, food: dict, parts: list, stock: StockService, hous
         line.short_text = _with_unit(from_base(short, first_unit, conv) or 0, first_unit) if short > EPS else ""
     else:
         line.quantity = need if settings.base_unit == "piece" else 0
-        line.need_text = format_amount(need, settings.base_unit)
-        line.have_text = format_amount(have, settings.base_unit)
-        line.short_text = format_amount(short, settings.base_unit) if short > EPS else ""
+        line.need_text = settings.fmt(need)
+        line.have_text = settings.fmt(have)
+        line.short_text = settings.fmt(short) if short > EPS else ""
     return line
 
 
@@ -225,9 +231,9 @@ def shortfall_items(check: RecipeCheck, stock: StockService, shopping_list_id: s
             ]
         if settings.tracking == "quantity" and line.short_base:
             if settings.package_amount:
-                # 0.6 c flour becomes "flour, 1 × 2 lb bag"
+                # 0.6 c flour becomes "flour, 1 × 5 lb bag": always whole packages of the usual size.
                 item["quantity"] = math.ceil(line.short_base / settings.package_amount - EPS)
-                item["note"] = settings.package_label or format_amount(settings.package_amount, settings.base_unit)
+                item["note"] = settings.package_label or settings.fmt(settings.package_amount)
             elif line.unit and from_base(1, line.unit, settings.conversions):
                 amount = from_base(line.short_base, line.unit, settings.conversions) or 0
                 item["quantity"] = round_up_nicely(amount)
@@ -235,7 +241,7 @@ def shortfall_items(check: RecipeCheck, stock: StockService, shopping_list_id: s
             else:
                 item["quantity"] = round_up_nicely(line.short_base) if settings.base_unit == "piece" else 1
                 if settings.base_unit != "piece":
-                    item["note"] = format_amount(round_up_nicely(line.short_base), settings.base_unit)
+                    item["note"] = settings.fmt(round_up_nicely(line.short_base))
         else:
             # Have/don't food: ask for what the recipe uses, or one package.
             if settings.package_label:

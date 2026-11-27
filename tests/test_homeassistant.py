@@ -10,7 +10,7 @@ from mise import putaway
 from mise.homeassistant import HomeAssistantBridge
 from mise.stock import FoodSettings
 
-from .conftest import CUMIN, EGGS, FLOUR, SALT
+from .conftest import CUMIN, EGGS, FLOUR, SALT, pkg
 
 OK = SimpleNamespace(is_failure=False)
 
@@ -57,7 +57,7 @@ class FakeClient:
 
 @pytest.fixture
 def pantry(stock):
-    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", package_amount=907, package_label="2 lb bag", min_amount=500), "Ryan")
+    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g", units=[pkg("2 lb bag", 907, "g")], min_amount=500), "Ryan")
     stock.add(FLOUR["id"], 300, "Ryan")
     stock.save_settings(FoodSettings(EGGS["id"], "Egg", "quantity", "piece", min_amount=4), "Ryan")
     stock.add(EGGS["id"], 12, "Sam", use_by=(date.today() + timedelta(days=2)).isoformat())

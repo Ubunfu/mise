@@ -15,7 +15,22 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .db import Database
-from .units import BaseUnit, FoodConversions, convert_natural, defaults_for, format_amount, parse_amount
+from .units import (
+    BaseUnit,
+    FoodConversions,
+    standard_unit,
+    FoodUnit,
+    amount_in_base,
+    convert_natural,
+    defaults_for,
+    derive_base,
+    format_count,
+    normalize,
+    pluralize,
+    relation,
+    starter_for,
+    unit_label,
+)
 
 TRACKING = ("quantity", "presence", "staple")
 
@@ -30,11 +45,12 @@ class FoodSettings:
     food_name: str = ""
     tracking: str = "presence"
     base_unit: BaseUnit = "piece"
+    """What the stock number is kept in. Follows the count unit when there is one."""
     grams_per_cup: float | None = None
     grams_per_piece: float | None = None
-    unit_overrides: dict[str, float] = field(default_factory=dict)
-    package_amount: float | None = None
-    package_label: str | None = None
+    units: list[FoodUnit] = field(default_factory=list)
+    count_unit: str | None = None
+    """What stock is shown and counted in ("stick"); None shows the base unit."""
     min_amount: float | None = None
     saved: bool = False
     """False when nothing is stored yet and these are defaults."""
@@ -46,16 +62,76 @@ class FoodSettings:
             d_gpc, d_gpp = defaults_for(self.food_name)
             gpc = gpc if gpc is not None else d_gpc
             gpp = gpp if gpp is not None else d_gpp
-        return FoodConversions(self.base_unit, gpc, gpp, self.unit_overrides or None, self.package_amount)
+        return FoodConversions(self.base_unit, gpc, gpp, units=tuple(self.units), count_unit=self.count_unit)
+
+    @property
+    def default_buy(self) -> FoodUnit | None:
+        return self.conversions.default_buy
+
+    @property
+    def package_amount(self) -> float | None:
+        """One of the default buy unit, in the base unit."""
+        u = self.default_buy
+        return self.conversions.value_of(u.name) if u else None
+
+    @property
+    def package_label(self) -> str | None:
+        u = self.default_buy
+        return u.name if u else None
+
+    @property
+    def stepper_like(self) -> bool:
+        """Counted in whole things (eggs, sticks, heads) rather than measured (cups, grams)."""
+        if not self.count_unit:
+            return self.base_unit == "piece"
+        if self.conversions.find(self.count_unit):
+            return True
+        std = standard_unit(self.count_unit)
+        return not (std and std[0] != "count")
+
+    def fmt(self, amount: float) -> str:
+        """An amount in the base unit, shown in the count unit: "2.5 sticks"."""
+        return format_count(amount, self.conversions)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         conv = self.conversions
         d["effective_grams_per_cup"] = conv.grams_per_cup
         d["effective_grams_per_piece"] = conv.grams_per_piece
-        d["package_text"] = format_amount(self.package_amount, self.base_unit) if self.package_amount else ""
-        d["min_text"] = format_amount(self.min_amount, self.base_unit) if self.min_amount else ""
+        d["package_amount"] = self.package_amount
+        d["package_label"] = self.package_label
+        d["package_text"] = self.fmt(self.package_amount) if self.package_amount else ""
+        d["min_text"] = self.fmt(self.min_amount) if self.min_amount else ""
+        d["count_label"] = count_label(self)
+        d["units"] = [
+            {**u.to_dict(), "converts": conv.value_of(u.name) is not None, "relation": relation(u.name, conv)}
+            for u in self.units
+        ]
+        start = starter_for(self.food_name)
+        d["starter"] = (
+            {"count_unit": start[0], "units": [u.to_dict() for u in start[1]], "summary": starter_summary(*start)}
+            if start else None
+        )
+        d["uses_starter"] = bool(start) and self.count_unit == start[0] and {u.name for u in start[1]} <= {
+            u.name for u in self.units
+        }
         return d
+
+
+def count_label(s: FoodSettings) -> str:
+    """The count unit as a plural word for labels: "sticks", "grams"."""
+    if not s.count_unit:
+        return {"g": "grams", "ml": "millilitres", "piece": "pieces"}[s.base_unit]
+    own = s.conversions.find(s.count_unit)
+    return (own.plural if own and own.plural else None) or pluralize(own.name if own else s.count_unit)
+
+
+def starter_summary(count_unit: str, units) -> str:
+    buys = [u.name for u in units if u.buy]
+    text = f"counted in {pluralize(count_unit)}"
+    if buys:
+        text = f"bought by the {' or '.join(buys)}, {text}" if not buys[0][0].isdigit() else f"bought as {' or '.join(buys)}, {text}"
+    return text
 
 
 @dataclass
@@ -68,19 +144,23 @@ class FoodStock:
     """Total in base unit, for quantity-tracked foods."""
     have: bool
     items: list[dict]
-
-    @property
-    def display(self) -> str:
-        if self.tracking == "staple":
-            return "always have"
-        if self.tracking == "quantity":
-            return format_amount(self.quantity or 0, self.base_unit)
-        return "have" if self.have else "out"
+    display: str = ""
+    count_unit: str | None = None
+    count_value: float = 1.0
+    """Base units in one count unit, so +/- can step by one."""
+    stepper: bool = False
+    """Counted in whole things (eggs, sticks), so a +/- stepper makes sense."""
 
     def to_dict(self) -> dict[str, Any]:
-        d = asdict(self)
-        d["display"] = self.display
-        return d
+        return asdict(self)
+
+
+def _display(s: FoodSettings, qty: float | None, have: bool) -> str:
+    if s.tracking == "staple":
+        return "always have"
+    if s.tracking == "quantity":
+        return s.fmt(qty or 0)
+    return "have" if have else "out"
 
 
 def _row(conn: sqlite3.Connection, row_id: int) -> dict | None:
@@ -127,8 +207,19 @@ class StockService:
     def settings(self, food_id: str, food_name: str = "") -> FoodSettings:
         rows = self.db.query("SELECT * FROM food_settings WHERE food_id = ?", (food_id,))
         if not rows:
+            # Not set up yet: a common food starts with its usual units, ready for "Count it".
+            start = starter_for(food_name)
+            if start:
+                count, units = start
+                return FoodSettings(food_id=food_id, food_name=food_name, units=list(units), count_unit=count,
+                                    base_unit=derive_base(units, count, "piece"))
             return FoodSettings(food_id=food_id, food_name=food_name)
         r = dict(rows[0])
+        units = [
+            FoodUnit(u["name"], u["amount"], u["of_unit"], bool(u["buy"]), bool(u["recipe"]), bool(u["default_buy"]),
+                     u["plural"])
+            for u in self.db.query("SELECT * FROM food_unit WHERE food_id = ? ORDER BY position, name", (food_id,))
+        ]
         return FoodSettings(
             food_id=r["food_id"],
             food_name=r["food_name"] or food_name,
@@ -136,9 +227,8 @@ class StockService:
             base_unit=r["base_unit"],
             grams_per_cup=r["grams_per_cup"],
             grams_per_piece=r["grams_per_piece"],
-            unit_overrides=json.loads(r["unit_overrides"]) if r["unit_overrides"] else {},
-            package_amount=r["package_amount"],
-            package_label=r["package_label"],
+            units=units,
+            count_unit=r["count_unit"],
             min_amount=r["min_amount"],
             saved=True,
         )
@@ -152,33 +242,35 @@ class StockService:
             raise StockError(f"tracking must be one of {', '.join(TRACKING)}")
         if s.base_unit not in ("g", "ml", "piece"):
             raise StockError("base unit must be g, ml or piece")
+        s.units = _clean_units(s.units, s.food_name)
+        s.count_unit = normalize(s.count_unit) or None
+        s.base_unit = derive_base(s.units, s.count_unit, s.base_unit)
+        _check_units(s)
         old = self.settings(s.food_id, s.food_name)
         with self.db.tx() as conn:
             rec = _Recorder(conn)
             conn.execute(
                 """
                 INSERT INTO food_settings (food_id, food_name, tracking, base_unit, grams_per_cup,
-                    grams_per_piece, unit_overrides, package_amount, package_label, min_amount, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                    grams_per_piece, count_unit, min_amount, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                 ON CONFLICT (food_id) DO UPDATE SET
                     food_name = excluded.food_name, tracking = excluded.tracking,
                     base_unit = excluded.base_unit, grams_per_cup = excluded.grams_per_cup,
-                    grams_per_piece = excluded.grams_per_piece, unit_overrides = excluded.unit_overrides,
-                    package_amount = excluded.package_amount, package_label = excluded.package_label,
+                    grams_per_piece = excluded.grams_per_piece, count_unit = excluded.count_unit,
                     min_amount = excluded.min_amount, updated_at = excluded.updated_at
                 """,
-                (
-                    s.food_id,
-                    s.food_name,
-                    s.tracking,
-                    s.base_unit,
-                    s.grams_per_cup,
-                    s.grams_per_piece,
-                    json.dumps(s.unit_overrides) if s.unit_overrides else None,
-                    s.package_amount,
-                    s.package_label,
-                    s.min_amount,
-                ),
+                (s.food_id, s.food_name, s.tracking, s.base_unit, s.grams_per_cup, s.grams_per_piece,
+                 s.count_unit, s.min_amount),
+            )
+            conn.execute("DELETE FROM food_unit WHERE food_id = ?", (s.food_id,))
+            conn.executemany(
+                """INSERT INTO food_unit (food_id, name, plural, amount, of_unit, buy, recipe, default_buy, position)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    (s.food_id, u.name, u.plural, u.amount, u.of, int(u.buy), int(u.recipe), int(u.default_buy), i)
+                    for i, u in enumerate(s.units)
+                ],
             )
             # Switching how a food is tracked changes what its stock rows mean.
             if old.tracking != s.tracking or (old.saved and old.base_unit != s.base_unit and s.tracking == "quantity"):
@@ -192,17 +284,77 @@ class StockService:
         if new.tracking == "quantity":
             for r in rows:
                 if r["quantity"] is None:
-                    # "Have" with no amount: start from one usual package if known, else 1 piece.
-                    rec.set_quantity(r["id"], new.package_amount or (1 if new.base_unit == "piece" else 0))
+                    # "Have" with no amount: start from one usual package if known, else one of what it's counted in.
+                    rec.set_quantity(r["id"], new.package_amount or new.conversions.count_value)
                 elif old.tracking == "quantity" and old.base_unit != new.base_unit:
                     converted = convert_natural(r["quantity"], old.base_unit, new.conversions)
-                    rec.set_quantity(r["id"], converted or 0)
+                    if converted is None:
+                        raise StockError(
+                            f"Mise can't turn the {old.fmt(r['quantity'])} of {new.food_name or 'this food'} "
+                            f"you have into {count_label(new)}; add a unit that links them, or count what you have after"
+                        )
+                    rec.set_quantity(r["id"], converted)
         else:
             has_any = any((r["quantity"] is None) or (r["quantity"] > EPS) for r in rows)
             for r in rows:
                 rec.delete(r["id"])
             if new.tracking == "presence" and has_any:
                 rec.insert(food_id, None)
+
+    def apply_starter(self, food_id: str, food_name: str, user: str) -> FoodSettings:
+        """Switch a food to its usual units, keeping anything extra you added."""
+        start = starter_for(food_name)
+        if not start:
+            raise StockError(f"Mise has no usual setup for {food_name or 'this food'}")
+        count, units = start
+        s = self.settings(food_id, food_name)
+        names = {u.name for u in units}
+        keep = [u for u in s.units if u.name not in names]
+        if any(u.default_buy for u in units):
+            keep = [FoodUnit(u.name, u.amount, u.of, u.buy, u.recipe, False, u.plural) for u in keep]
+        s.units = list(units) + keep
+        s.count_unit = count
+        s.tracking = "quantity"
+        s.food_name = s.food_name or food_name
+        return self.save_settings(s, user)
+
+    # ---- recipe units -----------------------------------------------------
+
+    def note_recipe_units(self, recipe_id: str, pairs) -> None:
+        """Remember which units a recipe uses for which foods: (food_id, unit name) pairs."""
+        if not recipe_id:
+            return
+        rows = [(f, u, recipe_id) for f, u in pairs if f]
+        if rows:
+            with self.db.tx() as conn:
+                conn.executemany(
+                    "INSERT OR IGNORE INTO recipe_unit (food_id, unit_name, recipe_id) VALUES (?, ?, ?)", rows
+                )
+
+    def recipe_units(self, food_id: str, food_name: str = "") -> list[dict]:
+        """The units your recipes ask for this food in, and whether each converts."""
+        s = self.settings(food_id, food_name)
+        conv = s.conversions
+        rows = self.db.query(
+            """SELECT unit_name, COUNT(DISTINCT recipe_id) AS recipes FROM recipe_unit
+               WHERE food_id = ? GROUP BY unit_name ORDER BY recipes DESC, unit_name""",
+            (food_id,),
+        )
+        out = []
+        for r in rows:
+            name = r["unit_name"]
+            unit = {"name": name} if name else None
+            converts = conv.value_of(name) is not None if name else (conv.values.get("piece") is not None)
+            out.append({
+                "name": name,
+                "label": name or "no unit (whole ones)",
+                "recipes": r["recipes"],
+                "converts": converts,
+                "relation": relation(name, conv) if name and converts else None,
+                "own": conv.find(name) is not None if name else False,
+                "unit_label": unit_label(unit),
+            })
+        return out
 
     # ---- reading stock --------------------------------------------------
 
@@ -216,7 +368,11 @@ class StockService:
             have = (qty or 0) > EPS
         else:
             have = len(rows) > 0
-        return FoodStock(food_id, s.food_name or food_name, s.tracking, s.base_unit, qty, have, rows)
+        return FoodStock(
+            food_id, s.food_name or food_name, s.tracking, s.base_unit, qty, have, rows,
+            display=_display(s, qty, have), count_unit=s.count_unit, count_value=s.conversions.count_value,
+            stepper=s.tracking == "quantity" and s.stepper_like,
+        )
 
     def known_food_ids(self) -> list[str]:
         rows = self.db.query(
@@ -256,7 +412,7 @@ class StockService:
                 if amount is None or amount <= 0:
                     raise StockError("amount must be more than zero")
                 rec.insert(food_id, amount, location, use_by)
-                text = summary or f"Added {format_amount(amount, s.base_unit)} {name}"
+                text = summary or f"Added {s.fmt(amount)} {name}"
             elif s.tracking == "presence":
                 if not conn.execute("SELECT 1 FROM stock_item WHERE food_id = ?", (food_id,)).fetchone():
                     rec.insert(food_id, None, location, use_by)
@@ -277,7 +433,7 @@ class StockService:
                     raise StockError("amount must be more than zero")
                 if self._take(rec, conn, food_id, amount) >= amount - EPS:
                     raise StockError(f"there's no {name} left to use")
-                text = summary or f"Used {format_amount(amount, s.base_unit)} {name}"
+                text = summary or f"Used {s.fmt(amount)} {name}"
             elif s.tracking == "presence":
                 for r in conn.execute("SELECT id FROM stock_item WHERE food_id = ?", (food_id,)).fetchall():
                     rec.delete(r["id"])
@@ -311,7 +467,7 @@ class StockService:
                     rec.set_quantity(newest["id"], (newest["quantity"] or 0) + diff)
                 else:
                     rec.insert(food_id, diff)
-            return self._log(conn, user, "set", f"Counted {name}: {format_amount(amount, s.base_unit)}", rec.changes)
+            return self._log(conn, user, "set", f"Counted {name}: {s.fmt(amount)}", rec.changes)
 
     def apply_batch(self, user: str, kind: str, summary: str, adds=(), takes=(), presents=()) -> dict:
         """Several changes as ONE event, so one Undo reverses all of them.
@@ -333,19 +489,22 @@ class StockService:
                     rec.insert(food_id, None)
             return self._log(conn, user, kind, summary, rec.changes)
 
-    def amount_from_text(self, food_id: str, food_name: str, text: str) -> float:
-        """A typed amount ("2 lb", "500 g", "3") in this food's base unit."""
-        parsed = parse_amount(text)
+    def amount_from_text(self, food_id: str, food_name: str, text: str, settings: FoodSettings | None = None) -> float:
+        """A typed amount ("2 boxes", "1 1/2 sticks", "500 g", or a bare "3" in the count unit) in the base unit."""
+        s = settings or self.settings(food_id, food_name)
+        amount = amount_in_base(text, s.conversions)
+        if amount is not None:
+            return amount
+        from .units import parse_quantity
+
+        name = food_name or s.food_name or "this food"
+        parsed = parse_quantity(text)
         if parsed is None:
-            raise StockError(f"couldn't read the amount “{text}”; try something like 2 lb, 500 g or 3")
-        value, kind = parsed
-        s = self.settings(food_id, food_name)
-        converted = convert_natural(value, kind, s.conversions)
-        if converted is None:
-            raise StockError(
-                f"{food_name or 'this food'} is counted in {s.base_unit}; add its grams per cup or piece to use {text}"
-            )
-        return converted
+            raise StockError(f"couldn't read the amount “{text}”; try something like 2 boxes, 3 cups or 500 g")
+        raise StockError(
+            f"Mise doesn't know how much a “{parsed[1]}” of {name} is; add it to {name}'s units, "
+            f"or give the amount in {count_label(s)}"
+        )
 
     def _take(self, rec: _Recorder, conn, food_id: str, amount: float) -> float:
         """Remove ``amount`` from rows, soonest use-by (then oldest) first. Returns what couldn't be taken."""
@@ -450,3 +609,48 @@ class StockService:
                     rec.delete(row_id)
                 else:
                     rec.set_quantity(row_id, new_q)
+
+
+def _clean_units(units, food_name: str) -> list[FoodUnit]:
+    out: list[FoodUnit] = []
+    seen: set[str] = set()
+    for u in units:
+        name = normalize(u.name)
+        if not name:
+            continue
+        if name in seen:
+            raise StockError(f"{food_name or 'this food'} has two units called “{name}”")
+        seen.add(name)
+        of = normalize(u.of) or None
+        if u.amount is not None and u.amount <= 0:
+            raise StockError(f"one {name} has to be more than zero")
+        if u.amount is not None and not of:
+            raise StockError(f"say what one {name} is measured in, such as 1 {name} = 4 sticks")
+        if of == name:
+            raise StockError(f"a {name} can't be measured in {pluralize(name)}")
+        out.append(FoodUnit(name, u.amount, of if u.amount is not None else None, u.buy, u.recipe,
+                            u.default_buy and u.buy, (u.plural or "").strip().lower() or None))
+    buys = [u for u in out if u.buy]
+    if buys and not any(u.default_buy for u in buys):
+        first = buys[0]
+        out[out.index(first)] = FoodUnit(first.name, first.amount, first.of, True, first.recipe, True, first.plural)
+    elif sum(u.default_buy for u in out) > 1:
+        keep = next(u for u in out if u.default_buy)
+        out = [u if u is keep or not u.default_buy else FoodUnit(u.name, u.amount, u.of, u.buy, u.recipe, False, u.plural)
+               for u in out]
+    return out
+
+
+def _check_units(s: FoodSettings) -> None:
+    """Every unit has to lead somewhere Mise understands, or it would silently count as nothing."""
+    if s.tracking != "quantity":
+        return
+    conv = s.conversions
+    for u in s.units:
+        if conv.value_of(u.name) is None:
+            if u.amount is None:
+                raise StockError(f"say how much one {u.name} of {s.food_name or 'this food'} is (1 {u.name} = …)")
+            raise StockError(
+                f"Mise can't work out what one {u.name} of {s.food_name or 'this food'} is from {u.amount:g} {u.of}; "
+                f"link {u.of} to {count_label(s)} with another unit"
+            )

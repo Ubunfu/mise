@@ -239,7 +239,7 @@ async function scannedForPutAway(b, count) {
 
 function amountText(value, unit) {
   const v = Math.round(value * 100) / 100;
-  return unit === "piece" ? `${v}` : `${v} ${unit}`;
+  return `${v} ${unit}`;  // "piece", "g" or "ml": a bare number would mean the food's count unit
 }
 
 // ---- barcode scanning ------------------------------------------------------
@@ -404,7 +404,7 @@ function openMatch(b, mode) {
     <div class="picks" id="found"></div>
     <div class="grid2">
       <div><label for="pkg">In one package</label>
-        <input id="pkg" value="${esc(b.package_text)}" placeholder="e.g. 500 g, 1 l, 12"></div>
+        <input id="pkg" value="${esc(b.package_text)}" placeholder="e.g. 1 box, 4 sticks, 500 g"></div>
       ${mode === "putaway" ? "" : `<div><label for="count">How many</label>
         <input id="count" type="number" min="1" max="99" value="1" inputmode="numeric"></div>`}
     </div>
@@ -472,7 +472,7 @@ async function loadFoods(q) {
       el.addEventListener("click", async (e) => {
         e.stopPropagation();
         const [id, dir] = el.dataset.step.split(":");
-        await change(id, dir === "+" ? "add" : "use", { amount: 1 });
+        await change(id, dir === "+" ? "add" : "use", { amount_text: "1" });  // one of what it's counted in
         loadFoods($("#q")?.value.trim() || "");
       }),
     );
@@ -488,10 +488,10 @@ async function loadFoods(q) {
 }
 
 function foodRow(f) {
-  const sub = f.tracking === "quantity" && f.package_label ? `usual: ${esc(f.package_label)}` :
+  const sub = f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
     f.source === "mealie" ? "from Mealie’s on-hand" : "";
   let right;
-  if (f.tracking === "quantity" && f.base_unit === "piece") {
+  if (f.tracking === "quantity" && f.stepper) {
     right = `<div class="stepper"><button class="icon" data-step="${f.food_id}:-" aria-label="One less">−</button>
       <span class="qty">${esc(f.display)}</span>
       <button class="icon" data-step="${f.food_id}:+" aria-label="One more">+</button></div>`;
@@ -525,18 +525,19 @@ function useBy(st) {
 async function openFood(foodId) {
   let data;
   try { data = await api(`/api/foods/${foodId}`); } catch (err) { return toast(err.message); }
-  const { stock: st, settings: s } = data;
+  const { stock: st, settings: s, recipe_units: learned = [], unit_choices: choices = [] } = data;
   const seg = (name, opts, cur) =>
     `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  const unitWord = { g: "grams", ml: "millilitres", piece: "pieces" };
+  const buys = (s.units || []).filter((u) => u.buy);
   openSheet(`
     <h2>${esc(st.food_name)}</h2>
     <div class="muted">${st.tracking === "quantity" ? `On hand: <b>${esc(st.display)}</b>` : st.tracking === "staple" ? "Staple: always counted as on hand" : st.have ? "On hand" : "Out"}${useBy(st) ? ` · use by ${esc(useBy(st))}` : ""}</div>
 
     ${st.tracking === "quantity" ? `
+      ${buys.length ? `<div class="quick">${buys.map((u) => `<button class="ghost small" data-quick="${esc(u.name)}">+ 1 ${esc(u.name)}</button>`).join("")}</div>` : ""}
       <div class="grid2">
         <div><label for="amt">Amount</label>
-          <input id="amt" placeholder="${s.package_label ? `blank = one ${esc(s.package_label)}` : "e.g. 2 lb, 500 g, 6"}"></div>
+          <input id="amt" placeholder="${esc(amountHint(s))}"></div>
         <div><label for="useby">Use by (optional)</label><input id="useby" type="date"></div>
       </div>
       <div class="row-actions">
@@ -549,29 +550,104 @@ async function openFood(foodId) {
     <div class="section-title">How Mise tracks it</div>
     ${seg("tracking", [["quantity", "Count it"], ["presence", "Have / don't"], ["staple", "Staple"]], s.tracking)}
     <div id="qtyfields" ${s.tracking === "quantity" ? "" : "hidden"}>
-      <label>Store amounts in</label>
-      ${seg("base_unit", [["g", "Grams"], ["ml", "Millilitres"], ["piece", "Pieces"]], s.base_unit)}
-      <div class="grid2">
-        <div><label for="gpc">Grams per cup</label><input id="gpc" inputmode="decimal" value="${s.grams_per_cup ?? ""}" placeholder="${s.effective_grams_per_cup ?? ""}"></div>
-        <div><label for="gpp">Grams per piece</label><input id="gpp" inputmode="decimal" value="${s.grams_per_piece ?? ""}" placeholder="${s.effective_grams_per_piece ?? ""}"></div>
-      </div>
-      <div class="grid2">
-        <div><label for="pkg">Usual package size</label><input id="pkg" value="${esc(s.package_text ?? "")}" placeholder="e.g. 2 lb, 1 l, 12"></div>
-        <div><label for="pkgname">Package name</label><input id="pkgname" value="${esc(s.package_label ?? "")}" placeholder="e.g. 2 lb bag"></div>
-      </div>
+      ${s.starter && !s.uses_starter && s.saved ? `<div class="banner card"><div class="grow"><b>Use the usual setup?</b>
+        <div class="sub">${esc(cap(s.starter.summary))}. Your stock stays the same.</div></div>
+        <button class="small" id="starter">Use it</button></div>` : ""}
+      <div id="units"></div>
       <label for="minamt">Running low below</label>
-      <input id="minamt" value="${esc(s.min_text ?? "")}" placeholder="e.g. 1 lb or 4 (optional, for Home Assistant)">
-      <p class="muted" style="font-size:.85rem">Mise stores ${esc(st.food_name)} in ${unitWord[s.base_unit]}. Grams per cup or piece let it compare recipes in cups or “2 eggs” against what you have; common foods come pre-filled (shown greyed). The usual package size is also what one can, jar or bag in a recipe means.</p>
+      <input id="minamt" value="${esc(s.min_text ?? "")}" placeholder="e.g. 2 (optional, for Home Assistant)">
+      <details class="advanced"><summary>Weight (for barcodes and recipes in grams)</summary>
+        <div class="grid2">
+          <div><label for="gpc">Grams per cup</label><input id="gpc" inputmode="decimal" value="${s.grams_per_cup ?? ""}" placeholder="${s.effective_grams_per_cup ?? ""}"></div>
+          <div><label for="gpp">Grams per piece</label><input id="gpp" inputmode="decimal" value="${s.grams_per_piece ?? ""}" placeholder="${s.effective_grams_per_piece ?? ""}"></div>
+        </div>
+        <p class="muted small-print">Common foods come pre-filled (shown greyed). You only need these when a barcode or recipe gives grams and nothing else links them.</p>
+      </details>
     </div>
     <div class="row-actions"><button class="ghost" id="saveSettings">Save settings</button></div>
   `, (el) => {
-    const picks = { tracking: s.tracking, base_unit: s.base_unit };
+    const picks = { tracking: s.tracking };
+    // Units being edited: the saved ones, plus (for a food never set up) its usual ones.
+    const form = {
+      units: (s.units || []).map((u) => ({ ...u })),
+      count: s.count_unit || "",
+    };
+    if (!form.units.length && !s.saved && s.starter) {
+      form.units = s.starter.units.map((u) => ({ ...u }));
+      form.count = s.starter.count_unit;
+    }
+    const drawUnits = () => { $("#units", el).innerHTML = unitsHtml(form, s, learned, choices); };
+    drawUnits();
+
     el.querySelectorAll("[data-seg]").forEach((g) =>
       g.addEventListener("click", (e) => {
         const b = e.target.closest("button"); if (!b) return;
         picks[g.dataset.seg] = b.dataset.v;
         g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         $("#qtyfields", el).hidden = picks.tracking !== "quantity";
+        if (picks.tracking === "quantity" && !form.units.length && s.starter) {
+          form.units = s.starter.units.map((u) => ({ ...u }));
+          form.count = s.starter.count_unit;
+          drawUnits();
+        }
+      }),
+    );
+
+    // Unit rows: edits go straight into `form`.
+    const units = $("#units", el);
+    units.addEventListener("input", (e) => {
+      const row = e.target.closest("[data-u]");
+      if (e.target.id === "count") { form.count = e.target.value; return; }
+      if (!row) return;
+      const u = row.dataset.u === "new" ? null : form.units[Number(row.dataset.u)];
+      if (e.target.classList.contains("u-name") && u) u.name = e.target.value;
+      if (e.target.classList.contains("u-amt") && u) u.amount = e.target.value.trim() === "" ? null : Number(e.target.value);
+      if (e.target.classList.contains("u-of") && u) u.of = e.target.value || null;
+    });
+    units.addEventListener("change", (e) => {
+      if (e.target.id === "count") {
+        if (e.target.value === "__other") {
+          const name = (prompt("What do you count it in? (e.g. egg, head, can)") || "").trim().toLowerCase();
+          if (name) { form.count = name; if (!form.units.some((u) => u.name === name)) form.units.push({ name }); }
+          return drawUnits();
+        }
+        form.count = e.target.value;
+        return drawUnits();
+      }
+      if (e.target.name === "defbuy") {
+        form.units.forEach((u, i) => (u.default_buy = String(i) === e.target.value));
+      }
+      // A learned recipe unit becomes one of the food's units once you say what it is.
+      const row = e.target.closest("[data-learned]");
+      if (row) {
+        const name = row.dataset.learned;
+        const amt = $(".u-amt", row).value.trim();
+        const i = form.units.findIndex((u) => u.name === name);
+        if (!amt) { if (i >= 0) form.units.splice(i, 1); return; }
+        const unit = { name, amount: Number(amt), of: $(".u-of", row).value || null, recipe: true };
+        if (i >= 0) form.units[i] = unit; else form.units.push(unit);
+      }
+    });
+    units.addEventListener("click", (e) => {
+      const del = e.target.closest(".u-del");
+      if (del) { form.units.splice(Number(del.closest("[data-u]").dataset.u), 1); return drawUnits(); }
+      const add = e.target.closest("[data-addunit]");
+      if (add) {
+        const kind = add.dataset.addunit;
+        const name = (prompt(kind === "buy" ? "What's the size called? (e.g. box, 5 lb bag, dozen)" : "Which unit? (e.g. clove, pinch, can)") || "").trim().toLowerCase();
+        if (!name) return;
+        if (form.units.some((u) => u.name === name)) return toast(`${st.food_name} already has a ${name}`);
+        form.units.push({ name, amount: null, of: form.count || null, buy: kind === "buy", recipe: kind === "recipe",
+          default_buy: kind === "buy" && !form.units.some((u) => u.buy) });
+        drawUnits();
+        $(`[data-u="${form.units.length - 1}"] .u-amt`, el)?.focus();
+      }
+    });
+
+    el.querySelectorAll("[data-quick]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const res = await change(foodId, "add", { amount_text: `1 ${b.dataset.quick}` });
+        if (res) { closeSheet(); render(); }
       }),
     );
     el.querySelectorAll("[data-act]").forEach((b) =>
@@ -585,25 +661,98 @@ async function openFood(foodId) {
         if (res) { closeSheet(); render(); }
       }),
     );
+    $("#starter", el)?.addEventListener("click", async () => {
+      try {
+        await api(`/api/foods/${foodId}/starter`, { method: "POST" });
+        toast(`${st.food_name}: ${s.starter.summary}`);
+        openFood(foodId);
+      } catch (err) { toast(err.message); }
+    });
     $("#saveSettings", el).addEventListener("click", async () => {
       const num = (id) => { const v = $(id, el).value.trim(); return v === "" ? null : Number(v); };
-      const pkg = $("#pkg", el).value.trim();
+      const quantity = picks.tracking === "quantity";
       try {
         await api(`/api/foods/${foodId}/settings`, {
           method: "PUT",
           body: {
-            food_name: st.food_name, tracking: picks.tracking, base_unit: picks.base_unit,
+            food_name: st.food_name, tracking: picks.tracking, base_unit: s.base_unit,
             grams_per_cup: num("#gpc"), grams_per_piece: num("#gpp"),
-            package_text: pkg || null, package_label: $("#pkgname", el).value.trim() || pkg || null,
-            unit_overrides: s.unit_overrides || {},
-            min_text: $("#minamt", el).value.trim() || null,
+            units: form.units.filter((u) => (u.name || "").trim()),
+            count_unit: form.count || null,
+            min_text: quantity ? $("#minamt", el).value.trim() || null : null,
           },
         });
         toast(`Saved ${st.food_name}`);
-        closeSheet(); render();
+        if (quantity) openFood(foodId); else { closeSheet(); render(); }
       } catch (err) { toast(err.message); }
     });
   });
+}
+
+const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
+
+function amountHint(s) {
+  const buy = (s.units || []).find((u) => u.default_buy);
+  if (!s.count_unit && s.base_unit !== "piece") {
+    const eg = s.base_unit === "g" ? "500 g" : "250 ml";
+    return buy ? `e.g. ${eg} or 1 ${buy.name}` : `e.g. ${eg}, 1 cup`;
+  }
+  return buy ? `e.g. 2 ${s.count_label} or 1 ${buy.name}` : `e.g. 2 ${s.count_label}`;
+}
+
+// The three unit sections: how it's bought, what it's counted in, what recipes ask for.
+function unitsHtml(form, s, learned, choices) {
+  const names = form.units.map((u) => u.name).filter(Boolean);
+  const ofOptions = (self, cur) => {
+    const opts = [...new Set([...names.filter((n) => n !== self), ...(form.count && form.count !== self ? [form.count] : []), ...choices])];
+    if (cur && !opts.includes(cur)) opts.unshift(cur);
+    return `<option value="">…</option>` + opts.map((o) => `<option ${o === cur ? "selected" : ""}>${esc(o)}</option>`).join("");
+  };
+  const saved = Object.fromEntries((s.units || []).map((u) => [u.name, u]));
+  const note = (u) => {
+    const was = saved[u.name];
+    if (!was || was.amount !== u.amount || was.of !== u.of) return "";
+    return was.relation ? `<div class="sub ok">${esc(was.relation)}</div>` : "";
+  };
+  const row = (u, i, { buy = false } = {}) => `
+    <div class="unit-row" data-u="${i}">
+      <div class="unit-line">
+        ${buy ? `<input type="radio" name="defbuy" value="${i}" ${u.default_buy ? "checked" : ""} aria-label="Usual size">` : ""}
+        <span>1</span><input class="u-name" value="${esc(u.name)}" aria-label="Unit">
+        <span>=</span><input class="u-amt" inputmode="decimal" value="${u.amount ?? ""}" placeholder="?" aria-label="How many">
+        <select class="u-of" aria-label="Of what">${ofOptions(u.name, u.of)}</select>
+        <button type="button" class="icon u-del" aria-label="Remove">✕</button>
+      </div>${note(u)}
+    </div>`;
+
+  const buyRows = form.units.map((u, i) => (u.buy ? row(u, i, { buy: true }) : "")).join("");
+  const countOwn = form.units.findIndex((u) => u.name === form.count && !u.buy);
+  const countOptions = [...new Set([...names, ...(form.count ? [form.count] : []), ...choices])];
+  const recipeRows = form.units.map((u, i) => (!u.buy && i !== countOwn ? row(u, i) : "")).join("");
+  const known = new Set(names);
+  const learnedRows = learned.filter((r) => r.name && !known.has(r.name) && r.name !== form.count).map((r) => r.converts
+    ? `<div class="unit-row learned"><div class="unit-line"><b>${esc(r.name)}</b><span class="sub">${esc(r.relation || "converts")} · ${r.recipes} recipe${r.recipes === 1 ? "" : "s"}</span></div></div>`
+    : `<div class="unit-row learned" data-learned="${esc(r.name)}"><div class="unit-line">
+        <span>1</span><b>${esc(r.name)}</b><span>=</span>
+        <input class="u-amt" inputmode="decimal" placeholder="?" aria-label="How many">
+        <select class="u-of" aria-label="Of what">${ofOptions(r.name, form.count)}</select></div>
+        <div class="sub warn">Used in ${r.recipes} recipe${r.recipes === 1 ? "" : "s"}; Mise can't convert it yet</div></div>`).join("");
+
+  return `
+    <div class="section-title">You buy it as</div>
+    <div class="card units">${buyRows || `<p class="muted pad">Nothing yet. Add the sizes you usually buy.</p>`}
+      <button type="button" class="link pad" data-addunit="buy">+ Add a size</button></div>
+    ${buyRows ? `<p class="muted small-print">The dot marks the usual size: what a shortfall goes on the shopping list as.</p>` : ""}
+
+    <div class="section-title">Keep count in</div>
+    <select id="count">${form.count ? "" : `<option value="" selected>${esc(s.count_label)}</option>`}
+      ${countOptions.map((o) => `<option ${o === form.count ? "selected" : ""}>${esc(o)}</option>`).join("")}
+      <option value="__other">Something else…</option></select>
+    ${countOwn >= 0 ? `<div class="card units">${row(form.units[countOwn], countOwn)}</div>` : ""}
+
+    <div class="section-title">Recipes use</div>
+    <div class="card units">${recipeRows}${learnedRows || (recipeRows ? "" : `<p class="muted pad">Units from your recipes show up here once Mise has checked one. Cups, tablespoons and the like already work.</p>`)}
+      <button type="button" class="link pad" data-addunit="recipe">+ Add a unit</button></div>`;
 }
 
 // ---- recipes -----------------------------------------------------------

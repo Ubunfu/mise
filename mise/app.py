@@ -29,11 +29,17 @@ from .homeassistant import HomeAssistantBridge
 from .mealie import MealieClient, MealieError
 from .stock import FoodSettings, StockError, StockService
 from .sync import Syncer
-from .units import convert_natural, parse_amount
+from .units import FoodUnit, normalize, parse_quantity
+from .units import amount_in_base as typed_amount
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("mise")
+
+
+# Standard units offered when saying what one of a food's units is.
+UNIT_CHOICES = ["tsp", "tbsp", "cup", "fl oz", "pint", "quart", "gallon", "ml", "l",
+                "oz", "lb", "g", "kg", "piece"]
 
 
 class User(BaseModel):
@@ -61,15 +67,29 @@ class SetBody(BaseModel):
     amount_text: str | None = None
 
 
+class UnitBody(BaseModel):
+    name: str
+    amount: float | None = None
+    of: str | None = None
+    """1 <name> = <amount> <of>: "1 box = 4 stick". No amount for a standard unit (gallon)."""
+    buy: bool = False
+    recipe: bool = False
+    default_buy: bool = False
+    plural: str | None = None
+
+
 class SettingsBody(BaseModel):
     food_name: str = ""
     tracking: str = "presence"
     base_unit: str = "piece"
+    """Only used when there's no count unit; otherwise it follows from it."""
     grams_per_cup: float | None = None
     grams_per_piece: float | None = None
-    unit_overrides: dict[str, float] = {}
+    units: list[UnitBody] | None = None
+    """The food's own units. Left out, the saved ones stay."""
+    count_unit: str | None = None
     package_text: str | None = None
-    """Usual package, typed: "2 lb", "1 l", "12"."""
+    """Shorthand for one buy unit, typed: "2 lb", "1 l", "12"."""
     package_label: str | None = None
     min_amount: float | None = None
     min_text: str | None = None
@@ -258,29 +278,28 @@ def create_app(
         return {
             "stock": stock.food_stock(food_id, name).to_dict(),
             "settings": stock.settings(food_id, name).to_dict(),
+            "recipe_units": stock.recipe_units(food_id, name),
+            "unit_choices": UNIT_CHOICES,
         }
+
+    @app.post("/api/foods/{food_id}/starter")
+    def use_starter(user: UserDep, food_id: str) -> dict:
+        """Switch a common food to its usual units (bought by the box, counted in sticks)."""
+        name = food_name(user, food_id)
+        saved = stock.apply_starter(food_id, name, user.name)
+        return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
     @app.put("/api/foods/{food_id}/settings")
     def save_settings(user: UserDep, food_id: str, body: SettingsBody) -> dict:
         name = body.food_name or food_name(user, food_id)
-        draft = FoodSettings(
-            food_id, name, body.tracking, body.base_unit, body.grams_per_cup, body.grams_per_piece  # type: ignore[arg-type]
-        )
-
-        def typed(text: str | None, what: str) -> float | None:
-            if not text:
-                return None
-            parsed = parse_amount(text)
-            if parsed is None:
-                raise StockError(f"couldn't read the {what} “{text}”")
-            value, kind = parsed
-            converted = convert_natural(value, kind, draft.conversions)
-            if converted is None:
-                raise StockError(f"the {what} needs grams per cup or piece to convert")
-            return converted
-
-        package_amount = typed(body.package_text, "package size")
-        min_amount = typed(body.min_text, "low-stock amount") if body.min_text else body.min_amount
+        current = stock.settings(food_id, name)
+        if body.units is not None:
+            units = [FoodUnit(u.name, u.amount, u.of, u.buy, u.recipe, u.default_buy, u.plural) for u in body.units]
+            count_unit = body.count_unit
+        elif current.saved:
+            units, count_unit = list(current.units), body.count_unit or current.count_unit
+        else:
+            units, count_unit = [], body.count_unit
         s = FoodSettings(
             food_id=food_id,
             food_name=name,
@@ -288,11 +307,28 @@ def create_app(
             base_unit=body.base_unit,  # type: ignore[arg-type]
             grams_per_cup=body.grams_per_cup,
             grams_per_piece=body.grams_per_piece,
-            unit_overrides={k.strip().lower(): v for k, v in body.unit_overrides.items()},
-            package_amount=package_amount,
-            package_label=body.package_label or (body.package_text.strip() if body.package_text else None),
-            min_amount=min_amount,
+            units=units,
+            count_unit=count_unit,
         )
+        if body.package_text:
+            # The old single "usual package": becomes the default buy unit.
+            parsed = parse_quantity(body.package_text)
+            if parsed is None or typed_amount(body.package_text, s.conversions) is None:
+                raise StockError(f"couldn't read the package size “{body.package_text}”")
+            label = normalize(body.package_label or body.package_text)
+            s.units = [FoodUnit(u.name, u.amount, u.of, u.buy, u.recipe, False, u.plural) for u in s.units
+                       if u.name != label]
+            s.units.append(FoodUnit(label, parsed[0], parsed[1] or s.count_unit or s.base_unit, buy=True,
+                                    default_buy=True))
+        if body.min_text:
+            from .stock import _clean_units
+            from .units import derive_base
+
+            s.units = _clean_units(s.units, name)
+            s.base_unit = derive_base(s.units, normalize(s.count_unit) or None, s.base_unit)
+            s.min_amount = stock.amount_from_text(food_id, name, body.min_text, s)
+        else:
+            s.min_amount = body.min_amount
         saved = stock.save_settings(s, user.name)
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
@@ -408,7 +444,7 @@ def create_app(
     def barcode_scan(user: UserDep, code: str, body: ScanBody) -> dict:
         """Remember which food this barcode is, and (unless add is false) put it into stock."""
         name = food_name(user, body.food_id)
-        barcodes.remember(stock, code, body.food_id, name, body.package_text)
+        barcodes.remember(stock, code, body.food_id, name, body.package_text, user.name)
         event = barcodes.add_scanned(stock, user.name, code, body.food_id, name, body.count) if body.add else None
         result = barcodes.lookup(stock, off, code, [{"id": body.food_id, "name": name}])
         return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict()}
