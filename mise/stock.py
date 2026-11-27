@@ -46,7 +46,7 @@ class FoodSettings:
             d_gpc, d_gpp = defaults_for(self.food_name)
             gpc = gpc if gpc is not None else d_gpc
             gpp = gpp if gpp is not None else d_gpp
-        return FoodConversions(self.base_unit, gpc, gpp, self.unit_overrides or None)
+        return FoodConversions(self.base_unit, gpc, gpp, self.unit_overrides or None, self.package_amount)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
