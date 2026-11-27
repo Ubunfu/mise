@@ -126,7 +126,7 @@ label { display: block; font-size: .85rem; color: var(--muted); margin: 12px 0 4
 .qty { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 64px; text-align: right; }
 .stepper { display: flex; align-items: center; gap: 8px; }
 
-.summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
 .recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 4px; }
 .recipe-head h2 { margin: 0; font-size: 1.25rem; }
 .servings { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
