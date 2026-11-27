@@ -24,7 +24,7 @@ build-backend = "setuptools.build_meta"
 packages = ["mise"]
 
 [tool.setuptools.package-data]
-mise = ["static/*"]
+mise = ["static/*", "static/swagger-ui/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
