@@ -16,6 +16,8 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  // The API explorer (/api/docs) is its own page, not the app shell; don't cache it as "/".
+  if (url.pathname === "/api" || (url.pathname.startsWith("/api/") && url.pathname !== "/api/pantry")) return;
   // Network first, falling back to the last copy, for both the shell and GET /api/pantry.
   if (SHELL.includes(url.pathname) || url.pathname === "/api/pantry" || e.request.mode === "navigate") {
     e.respondWith(

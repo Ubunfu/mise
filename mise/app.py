@@ -13,8 +13,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.routing import APIRoute
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -35,6 +38,34 @@ from .units import amount_in_base as typed_amount
 VERSION = "0.6.0"
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("mise")
+
+API_DESCRIPTION = """\
+Pantry quantities for Mealie. The web app uses this same API.
+
+Every call except `/api/health` needs your **Mealie API token** (Mealie → Profile →
+API Tokens) as `Authorization: Bearer <token>`. Click **Authorize** to set it here.
+Calls made from this page change your real pantry.
+"""
+
+# Swagger UI groups operations by tag. Each /api/<first segment> maps to one.
+TAGS = {
+    "pantry": "Pantry", "foods": "Pantry", "food-types": "Pantry",
+    "recipes": "Recipes", "shopping-lists": "Recipes",
+    "cooked": "Cooking and put-away", "put-away": "Cooking and put-away",
+    "barcodes": "Barcodes",
+    "activity": "Activity",
+    "sync": "Sync", "hooks": "Sync",
+    "health": "Status", "me": "Status",
+}
+TAG_INFO = [
+    {"name": "Pantry", "description": "What's in stock and how each food is counted."},
+    {"name": "Recipes", "description": "Have-enough checks and pushing shortfalls to the Mealie shopping list."},
+    {"name": "Cooking and put-away", "description": "Taking a recipe out of stock, and putting checked-off shopping away."},
+    {"name": "Barcodes", "description": "Decoding photos and remembering which food a barcode is."},
+    {"name": "Activity", "description": "The shared feed of changes, with undo."},
+    {"name": "Sync", "description": "Checking Mealie for I Made This and checked-off items, and the Mealie notifier hook."},
+    {"name": "Status", "description": "Health and who you're signed in as."},
+]
 
 
 # Standard units offered when saying what one of a food's units is.
@@ -191,7 +222,17 @@ def create_app(
         if bridge:
             bridge.stop()
 
-    app = FastAPI(title="Mise", version=VERSION, lifespan=lifespan)
+    app = FastAPI(
+        title="Mise",
+        version=VERSION,
+        description=API_DESCRIPTION,
+        openapi_tags=TAG_INFO,
+        # Under /api so the web app's catch-all route never shadows them; docs are self-hosted below.
+        openapi_url="/api/openapi.json",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
     app.state.db, app.state.stock, app.state.mealie, app.state.syncer = db, stock, mealie, syncer
     app.state.homeassistant = bridge
 
@@ -206,10 +247,13 @@ def create_app(
 
     # ---- auth ------------------------------------------------------------
 
-    def current_user(authorization: Annotated[str | None, Header()] = None) -> User:
-        if not authorization or not authorization.lower().startswith("bearer "):
+    bearer = HTTPBearer(auto_error=False, scheme_name="MealieToken",
+                        description="Your Mealie API token (Mealie → Profile → API Tokens).")
+
+    def current_user(creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> User:
+        if not creds or not creds.credentials.strip():
             raise HTTPException(401, "Sign in with your Mealie API token")
-        token = authorization[7:].strip()
+        token = creds.credentials.strip()
         key = hashlib.sha256(token.encode()).hexdigest()
         hit = sessions.get(key)
         if hit and hit[0] > time.monotonic():
@@ -502,7 +546,7 @@ def create_app(
 
     # ---- cooking and put-away (phase 3) ------------------------------------
 
-    @app.post("/api/recipes/{slug}/cooked")
+    @app.post("/api/recipes/{slug}/cooked", tags=["Cooking and put-away"])
     def cooked(user: UserDep, slug: str, body: ShortfallBody) -> dict:
         """Take a recipe's ingredients out by hand, e.g. for something not logged in Mealie."""
         recipe = as_user(user).recipe(slug)
@@ -523,7 +567,13 @@ def create_app(
 
     # ---- barcodes ------------------------------------------------------------
 
-    @app.post("/api/barcodes/decode")
+    @app.post(
+        "/api/barcodes/decode",
+        openapi_extra={"requestBody": {"required": True, "content": {
+            "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
+            "image/png": {"schema": {"type": "string", "format": "binary"}},
+        }}},
+    )
     async def barcode_decode(user: UserDep, request: Request) -> dict:
         """Read barcodes from a photo sent as the raw request body (image/jpeg or image/png)."""
         data = await request.body()
@@ -558,7 +608,7 @@ def create_app(
             "home_assistant": {"enabled": bridge is not None, "connected": bool(bridge and bridge.connected)},
         }
 
-    @app.post("/api/hooks/mealie", include_in_schema=False)
+    @app.post("/api/hooks/mealie")
     async def mealie_hook(request: Request) -> dict:
         """Target for a Mealie JSON notifier. The body is ignored; it only triggers a check now."""
         syncer.poke()
@@ -571,6 +621,28 @@ def create_app(
     @app.post("/api/activity/{event_id}/undo")
     def undo(user: UserDep, event_id: int) -> dict:
         return {"event": stock.undo(event_id, user.name)}
+
+    # ---- API docs ----------------------------------------------------------
+
+    @app.get("/api", include_in_schema=False)
+    def api_root() -> Any:
+        return RedirectResponse("/api/docs")
+
+    @app.get("/api/docs", include_in_schema=False)
+    def api_docs() -> Any:
+        # Swagger UI from mise/static/swagger-ui, so it works on the LAN without a CDN.
+        return get_swagger_ui_html(
+            openapi_url=app.openapi_url,
+            title="Mise API",
+            swagger_js_url="/static/swagger-ui/swagger-ui-bundle.js",
+            swagger_css_url="/static/swagger-ui/swagger-ui.css",
+            swagger_favicon_url="/static/swagger-ui/favicon-32x32.png",
+            swagger_ui_parameters={"persistAuthorization": True, "tryItOutEnabled": False},
+        )
+
+    for route in app.routes:
+        if isinstance(route, APIRoute) and route.include_in_schema and not route.tags:
+            route.tags = [TAGS[route.path.split("/")[2]]]
 
     # ---- web app ---------------------------------------------------------
 
