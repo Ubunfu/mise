@@ -71,6 +71,22 @@ _UNITS: dict[str, tuple[Kind, float]] = {
     "large": ("count", 1.0),
     "medium": ("count", 1.0),
     "small": ("count", 1.0),
+    # natural pieces of a food: converted through grams per piece
+    "clove": ("count", 1.0),
+    "slice": ("count", 1.0),
+    "stick": ("count", 1.0),
+    "head": ("count", 1.0),
+    "bunch": ("count", 1.0),
+    "sprig": ("count", 1.0),
+    "loaf": ("count", 1.0),
+    "fillet": ("count", 1.0),
+}
+
+# Containers: "1 can of biscuits", "2 jars of salsa". One container is the food's
+# usual package when that is set, else one piece for a food counted in pieces.
+CONTAINERS: set[str] = {
+    "can", "tin", "jar", "bottle", "box", "bag", "package", "pkg", "pack", "packet",
+    "carton", "container", "tub", "tube", "pouch", "envelope", "block", "brick",
 }
 
 BASE_KIND: dict[BaseUnit, Kind] = {"g": "mass", "ml": "volume", "piece": "count"}
@@ -161,6 +177,8 @@ class FoodConversions:
     grams_per_piece: float | None = None
     unit_overrides: dict[str, float] | None = None
     """Food-specific units, e.g. {"can": 400} for a food stored in grams."""
+    package_amount: float | None = None
+    """The usual package, in the base unit; what one can, jar or bag is."""
 
     @property
     def grams_per_ml(self) -> float | None:
@@ -176,6 +194,16 @@ def defaults_for(food_name: str | None) -> tuple[float | None, float | None]:
     return (None, None)
 
 
+def _lookup(name: str, table) -> str | None:
+    """``name`` if it is in ``table``, else its singular form if that is."""
+    if name in table:
+        return name
+    for suffix in ("es", "s"):
+        if name.endswith(suffix) and name[: -len(suffix)] in table:
+            return name[: -len(suffix)]
+    return None
+
+
 def _identify(unit: dict | None) -> tuple[Kind, float] | None:
     if unit and unit.get("standardUnit"):
         std = _UNITS.get(normalize(unit["standardUnit"]).replace("_", " ")) or _UNITS.get(
@@ -185,8 +213,19 @@ def _identify(unit: dict | None) -> tuple[Kind, float] | None:
             qty = unit.get("standardQuantity") or 1.0
             return (std[0], std[1] * qty)
     for name in unit_names(unit):
-        if name in _UNITS:
-            return _UNITS[name]
+        key = _lookup(name, _UNITS)
+        if key is not None:
+            return _UNITS[key]
+    return None
+
+
+def _container(unit: dict | None) -> str | None:
+    if not unit or unit.get("standardUnit"):
+        return None
+    for name in unit_names(unit):
+        key = _lookup(name, CONTAINERS)
+        if key is not None:
+            return key
     return None
 
 
@@ -198,7 +237,11 @@ def base_per_unit(unit: dict | None, conv: FoodConversions) -> float | None:
 
     ident = _identify(unit)
     if ident is None:
-        return None
+        if _container(unit) is None:
+            return None
+        if conv.package_amount:
+            return conv.package_amount
+        return 1.0 if conv.base_unit == "piece" else None
     kind, amount = ident
     target = BASE_KIND[conv.base_unit]
     if kind == target:
@@ -223,6 +266,24 @@ def base_per_unit(unit: dict | None, conv: FoodConversions) -> float | None:
     if target == "volume":
         return grams / gpm if gpm else None
     return grams / gpp if gpp else None
+
+
+def why_unconvertible(unit: dict | None, conv: FoodConversions, food_name: str) -> str:
+    """Say what setting would let ``unit`` convert, for a unit base_per_unit can't."""
+    label = unit_label(unit) or "no unit"
+    if _container(unit) is not None:
+        return f"can't tell how much a {label} of {food_name} is; set its usual package size in its settings"
+    ident = _identify(unit)
+    if ident is None:
+        return f"Mise doesn't know the unit “{label}”; change the recipe to a unit like g, cup or piece"
+    kinds = {ident[0], BASE_KIND[conv.base_unit]}
+    need = []
+    if "volume" in kinds and conv.grams_per_cup is None:
+        need.append("grams per cup")
+    if "count" in kinds and conv.grams_per_piece is None:
+        need.append("grams per piece")
+    what = " and ".join(need) or "grams per cup or piece"
+    return f"can't convert {label} for {food_name}; add {what} in its settings"
 
 
 def to_base(quantity: float, unit: dict | None, conv: FoodConversions) -> float | None:

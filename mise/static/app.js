@@ -561,7 +561,7 @@ async function openFood(foodId) {
       </div>
       <label for="minamt">Running low below</label>
       <input id="minamt" value="${esc(s.min_text ?? "")}" placeholder="e.g. 1 lb or 4 (optional, for Home Assistant)">
-      <p class="muted" style="font-size:.85rem">Mise stores ${esc(st.food_name)} in ${unitWord[s.base_unit]}. Grams per cup or piece let it compare recipes in cups or “2 eggs” against what you have; common foods come pre-filled (shown greyed).</p>
+      <p class="muted" style="font-size:.85rem">Mise stores ${esc(st.food_name)} in ${unitWord[s.base_unit]}. Grams per cup or piece let it compare recipes in cups or “2 eggs” against what you have; common foods come pre-filled (shown greyed). The usual package size is also what one can, jar or bag in a recipe means.</p>
     </div>
     <div class="row-actions"><button class="ghost" id="saveSettings">Save settings</button></div>
   `, (el) => {

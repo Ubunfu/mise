@@ -50,8 +50,9 @@ phone (PWA) ──► Mise :9925 ──► Mealie API (/api)
 ### Unit conversion
 
 Every counted food is stored in one base unit. Recipe units convert on the way in and out:
-cups ↔ grams via the food's **grams per cup**, “2 eggs” ↔ grams via **grams per piece**, and
-odd units like “1 can” through a per-food override. Common foods (flour, sugar, butter, rice,
+cups ↔ grams via the food's **grams per cup**, and “2 eggs” or “3 cloves” ↔ grams via **grams per
+piece**. Containers (“1 can”, “2 jars”, “a bag”) mean the food's **usual package size** when it has
+one, otherwise one piece for a food counted in pieces. Common foods (flour, sugar, butter, rice,
 milk, eggs, onions…) come pre-filled.
 
 ## Run it on TrueNAS SCALE

@@ -1,6 +1,6 @@
 import pytest
 
-from mise.units import FoodConversions, from_base, parse_amount, round_up_nicely, to_base
+from mise.units import FoodConversions, from_base, parse_amount, round_up_nicely, to_base, why_unconvertible
 
 CUP = {"name": "cup", "abbreviation": "c"}
 TBSP = {"name": "tablespoon", "abbreviation": "tbsp"}
@@ -33,6 +33,36 @@ def test_pieces_and_overrides():
     tomatoes = FoodConversions("g", unit_overrides={"can": 400})
     assert to_base(2, {"name": "can"}, tomatoes) == 800
     assert to_base(2, {"name": "can"}, FoodConversions("g")) is None
+
+
+def test_containers():
+    can, cans = {"name": "can"}, {"name": "Cans"}
+    # Counted in pieces: a can is one piece, whatever grams per piece says.
+    biscuits = FoodConversions("piece", grams_per_piece=462)
+    assert to_base(1, can, biscuits) == 1
+    assert to_base(2, cans, biscuits) == 2
+    # The usual package wins: a carton of eggs is 12.
+    assert to_base(1, {"name": "carton"}, FoodConversions("piece", package_amount=12)) == 12
+    assert to_base(1, {"name": "jar"}, FoodConversions("g", package_amount=340)) == 340
+    # A per-food override beats both.
+    assert to_base(1, can, FoodConversions("g", unit_overrides={"can": 400}, package_amount=800)) == 400
+    # Grams per piece alone doesn't say what a can of a gram-counted food weighs.
+    assert to_base(1, can, FoodConversions("g", grams_per_piece=150)) is None
+
+
+def test_natural_pieces_and_plurals():
+    garlic = FoodConversions("g", grams_per_piece=5)
+    assert to_base(3, {"name": "clove"}, garlic) == 15
+    assert to_base(3, {"name": "cloves"}, garlic) == 15
+    assert to_base(2, {"name": "slices"}, FoodConversions("piece")) == 2
+    assert to_base(2, {"name": "ounces"}, FoodConversions("g")) == pytest.approx(56.699)
+
+
+def test_why_unconvertible():
+    assert "grams per piece" in why_unconvertible({"name": "clove"}, FoodConversions("g"), "Garlic")
+    assert "grams per cup" in why_unconvertible({"name": "cup"}, FoodConversions("piece", grams_per_piece=5), "Garlic")
+    assert "package size" in why_unconvertible({"name": "can"}, FoodConversions("g"), "Tomatoes")
+    assert "doesn't know" in why_unconvertible({"name": "smidgen"}, FoodConversions("g"), "Salt")
 
 
 def test_standard_unit_field_wins():

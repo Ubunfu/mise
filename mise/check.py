@@ -7,7 +7,14 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .stock import EPS, StockService
-from .units import format_amount, from_base, round_up_nicely, to_base, unit_label
+from .units import (
+    format_amount,
+    from_base,
+    round_up_nicely,
+    to_base,
+    unit_label,
+    why_unconvertible,
+)
 
 
 @dataclass
@@ -172,8 +179,7 @@ def _check_food(food_id: str, food: dict, parts: list, stock: StockService, hous
         b = to_base(qty, unit, conv)
         if b is None:
             line.status = "cant_check"
-            label = unit_label(unit) or "no unit"
-            line.reason = f"can't convert {label} for {name}; add grams per cup or piece in its settings"
+            line.reason = why_unconvertible(unit, conv, name)
             line.need_text = ", ".join(texts)
             line.have_text = format_amount(stock.food_stock(food_id, name).quantity or 0, settings.base_unit)
             return line
