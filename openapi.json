@@ -15,13 +15,11 @@
         "operationId": "health_api_health_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Health Api Health Get"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -38,13 +36,11 @@
         "operationId": "me_api_me_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Me Api Me Get"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
@@ -100,13 +96,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Pantry Api Pantry Get"
+                  "$ref": "#/components/schemas/Pantry"
                 }
               }
             }
@@ -133,13 +127,11 @@
         "operationId": "food_types_api_food_types_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Food Types Api Food Types Get"
+                  "$ref": "#/components/schemas/FoodTypes"
                 }
               }
             }
@@ -187,13 +179,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Set Food Type Api Foods  Food Id  Type Put"
+                  "$ref": "#/components/schemas/FoodTypeSet"
                 }
               }
             }
@@ -231,13 +221,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Create Food Api Foods Post"
+                  "$ref": "#/components/schemas/CreatedFood"
                 }
               }
             }
@@ -296,13 +284,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Move Food Api Foods  Food Id  Move Post"
+                  "$ref": "#/components/schemas/Moved"
                 }
               }
             }
@@ -346,13 +332,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Remove Food Api Foods  Food Id  Delete"
+                  "$ref": "#/components/schemas/Removed"
                 }
               }
             }
@@ -393,13 +377,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Food Api Foods  Food Id  Get"
+                  "$ref": "#/components/schemas/Food"
                 }
               }
             }
@@ -443,13 +425,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Use Starter Api Foods  Food Id  Starter Post"
+                  "$ref": "#/components/schemas/SettingsAndStock"
                 }
               }
             }
@@ -502,13 +482,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Save Settings Api Foods  Food Id  Settings Put"
+                  "$ref": "#/components/schemas/SettingsAndStock"
                 }
               }
             }
@@ -561,13 +539,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Add Api Foods  Food Id  Add Post"
+                  "$ref": "#/components/schemas/StockChanged"
                 }
               }
             }
@@ -620,13 +596,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Use Api Foods  Food Id  Use Post"
+                  "$ref": "#/components/schemas/StockChanged"
                 }
               }
             }
@@ -679,13 +653,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Set Total Api Foods  Food Id  Set Post"
+                  "$ref": "#/components/schemas/StockChanged"
                 }
               }
             }
@@ -735,13 +707,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Recipes Api Recipes Get"
+                  "$ref": "#/components/schemas/Recipes"
                 }
               }
             }
@@ -801,13 +771,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Check Api Recipes  Slug  Check Get"
+                  "$ref": "#/components/schemas/RecipeCheck"
                 }
               }
             }
@@ -834,13 +802,11 @@
         "operationId": "shopping_lists_api_shopping_lists_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Shopping Lists Api Shopping Lists Get"
+                  "$ref": "#/components/schemas/ShoppingLists"
                 }
               }
             }
@@ -888,13 +854,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Add Shortfall Api Recipes  Slug  Shortfall Post"
+                  "$ref": "#/components/schemas/Shortfall"
                 }
               }
             }
@@ -948,13 +912,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Cooked Api Recipes  Slug  Cooked Post"
+                  "$ref": "#/components/schemas/Cooked"
                 }
               }
             }
@@ -981,13 +943,11 @@
         "operationId": "cooked_recent_api_cooked_recent_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Cooked Recent Api Cooked Recent Get"
+                  "$ref": "#/components/schemas/RecentCooked"
                 }
               }
             }
@@ -1009,13 +969,11 @@
         "operationId": "put_away_list_api_put_away_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Put Away List Api Put Away Get"
+                  "$ref": "#/components/schemas/PutAwayPending"
                 }
               }
             }
@@ -1045,13 +1003,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Put Away Confirm Api Put Away Post"
+                  "$ref": "#/components/schemas/PutAwayDone"
                 }
               }
             }
@@ -1101,13 +1057,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Barcode Decode Api Barcodes Decode Post"
+                  "$ref": "#/components/schemas/DecodedBarcodes"
                 }
               }
             }
@@ -1145,13 +1099,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Barcode Lookup Api Barcodes  Code  Get"
+                  "$ref": "#/components/schemas/Barcode"
                 }
               }
             }
@@ -1203,13 +1155,11 @@
         },
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Barcode Scan Api Barcodes  Code  Post"
+                  "$ref": "#/components/schemas/Scanned"
                 }
               }
             }
@@ -1236,13 +1186,11 @@
         "operationId": "sync_now_api_sync_post",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Sync Now Api Sync Post"
+                  "$ref": "#/components/schemas/SyncResult"
                 }
               }
             }
@@ -1264,13 +1212,11 @@
         "operationId": "sync_status_api_sync_status_get",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Sync Status Api Sync Status Get"
+                  "$ref": "#/components/schemas/SyncStatus"
                 }
               }
             }
@@ -1293,13 +1239,11 @@
         "operationId": "mealie_hook_api_hooks_mealie_post",
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Mealie Hook Api Hooks Mealie Post"
+                  "$ref": "#/components/schemas/Ok"
                 }
               }
             }
@@ -1350,13 +1294,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Activity Api Activity Get"
+                  "$ref": "#/components/schemas/Activity"
                 }
               }
             }
@@ -1399,13 +1341,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Undo Api Activity  Event Id  Undo Post"
+                  "$ref": "#/components/schemas/Undone"
                 }
               }
             }
@@ -1426,6 +1366,23 @@
   },
   "components": {
     "schemas": {
+      "Activity": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "title": "Activity"
+      },
       "AddBody": {
         "properties": {
           "amount": {
@@ -1476,6 +1433,703 @@
         "type": "object",
         "title": "AddBody"
       },
+      "Barcode": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "quantity_text": {
+            "type": "string",
+            "title": "Quantity Text",
+            "description": "Open Food Facts' own wording."
+          },
+          "package_text": {
+            "type": "string",
+            "title": "Package Text"
+          },
+          "found": {
+            "type": "boolean",
+            "title": "Found",
+            "description": "Open Food Facts knows the product."
+          },
+          "off_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Error",
+            "description": "Why Open Food Facts couldn't be asked."
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched",
+            "description": "Mise knows which food this barcode is."
+          },
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/FoodRef"
+            },
+            "type": "array",
+            "title": "Suggestions",
+            "description": "Likely foods, when not matched."
+          },
+          "unit_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Name"
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quantity",
+                  "presence",
+                  "staple"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking",
+            "description": "Only when matched."
+          },
+          "base_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "g",
+                  "ml",
+                  "piece"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Unit",
+            "description": "Only when matched."
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "One package in the base unit. Only when matched."
+          },
+          "amount_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Text",
+            "description": "Only when matched."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "product_name",
+          "brand",
+          "quantity_text",
+          "package_text",
+          "found",
+          "off_error",
+          "matched",
+          "food_id",
+          "food_name",
+          "suggestions",
+          "unit_name"
+        ],
+        "title": "Barcode"
+      },
+      "CheckLine": {
+        "properties": {
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "enough",
+              "short",
+              "missing",
+              "staple",
+              "cant_check"
+            ],
+            "title": "Status"
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quantity",
+                  "presence",
+                  "staple"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "need_text": {
+            "type": "string",
+            "title": "Need Text"
+          },
+          "have_text": {
+            "type": "string",
+            "title": "Have Text"
+          },
+          "short_text": {
+            "type": "string",
+            "title": "Short Text"
+          },
+          "need_base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Need Base",
+            "description": "In the food's base unit, for quantity foods."
+          },
+          "have_base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Have Base"
+          },
+          "short_base": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Base"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "description": "What the recipe asked for, scaled."
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MealieUnit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mise",
+              "mealie"
+            ],
+            "title": "Source"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "status",
+          "tracking",
+          "reason",
+          "need_text",
+          "have_text",
+          "short_text",
+          "need_base",
+          "have_base",
+          "short_base",
+          "quantity",
+          "unit",
+          "ingredients",
+          "source"
+        ],
+        "title": "CheckLine",
+        "description": "One food the recipe needs, with the ingredients that ask for it summed."
+      },
+      "Cooked": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "recipe": {
+            "type": "string",
+            "title": "Recipe"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "Foods whose amounts couldn't be converted."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "recipe",
+          "detail",
+          "skipped"
+        ],
+        "title": "Cooked"
+      },
+      "CookedRecord": {
+        "properties": {
+          "timeline_event_id": {
+            "type": "string",
+            "title": "Timeline Event Id",
+            "description": "The Mealie I Made This event."
+          },
+          "recipe_id": {
+            "type": "string",
+            "title": "Recipe Id"
+          },
+          "recipe_name": {
+            "type": "string",
+            "title": "Recipe Name"
+          },
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id",
+            "description": "The stock event, for Undo."
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "ts": {
+            "type": "string",
+            "title": "Ts"
+          },
+          "undone_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "timeline_event_id",
+          "recipe_id",
+          "recipe_name",
+          "user",
+          "event_id",
+          "detail",
+          "ts",
+          "undone_by"
+        ],
+        "title": "CookedRecord"
+      },
+      "CreatedFood": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "False when a Mealie food by that name already existed."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "created"
+        ],
+        "title": "CreatedFood"
+      },
+      "DecodedBarcodes": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codes",
+            "description": "Product barcodes found, best first."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "DecodedBarcodes"
+      },
+      "Event": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ts": {
+            "type": "string",
+            "title": "Ts"
+          },
+          "user": {
+            "type": "string",
+            "title": "User",
+            "description": "Who made the change; \"Mise\" for automatic ones."
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "add, use, set, have, bought, cooked, shortfall, settings or undo."
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/StockChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "undoes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undoes",
+            "description": "For an undo, the event it reversed."
+          },
+          "undone_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone By",
+            "description": "The undo event, once this one is undone."
+          },
+          "can_undo": {
+            "type": "boolean",
+            "title": "Can Undo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "ts",
+          "user",
+          "kind",
+          "summary",
+          "changes",
+          "undoes",
+          "undone_by",
+          "can_undo"
+        ],
+        "title": "Event",
+        "description": "An entry in the activity feed: one change, which can often be undone."
+      },
+      "Food": {
+        "properties": {
+          "in_pantry": {
+            "type": "boolean",
+            "title": "In Pantry"
+          },
+          "barcodes": {
+            "type": "integer",
+            "title": "Barcodes"
+          },
+          "food_type": {
+            "type": "string",
+            "title": "Food Type"
+          },
+          "food_type_picked": {
+            "type": "boolean",
+            "title": "Food Type Picked"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/FoodStock"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "recipe_units": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeUnit"
+            },
+            "type": "array",
+            "title": "Recipe Units"
+          },
+          "unit_choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unit Choices",
+            "description": "Standard units to offer when defining one of the food's units."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "in_pantry",
+          "barcodes",
+          "food_type",
+          "food_type_picked",
+          "types",
+          "stock",
+          "settings",
+          "recipe_units",
+          "unit_choices"
+        ],
+        "title": "Food"
+      },
+      "FoodRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FoodRef"
+      },
+      "FoodStock": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "quantity",
+              "presence",
+              "staple"
+            ],
+            "title": "Tracking"
+          },
+          "base_unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml",
+              "piece"
+            ],
+            "title": "Base Unit"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Total in the base unit, for quantity foods."
+          },
+          "have": {
+            "type": "boolean",
+            "title": "Have"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "display": {
+            "type": "string",
+            "title": "Display",
+            "description": "Ready to show: \"2.5 sticks\", \"have\", \"out\", \"always have\"."
+          },
+          "count_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Unit",
+            "description": "What stock is counted in (\"stick\"); null shows the base unit."
+          },
+          "count_value": {
+            "type": "number",
+            "title": "Count Value",
+            "description": "Base units in one count unit, so +/- can step by one."
+          },
+          "stepper": {
+            "type": "boolean",
+            "title": "Stepper",
+            "description": "Counted in whole things, so a +/- stepper makes sense."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "tracking",
+          "base_unit",
+          "quantity",
+          "have",
+          "items",
+          "display",
+          "count_unit",
+          "count_value",
+          "stepper"
+        ],
+        "title": "FoodStock",
+        "description": "How much of a food there is."
+      },
       "FoodTypeBody": {
         "properties": {
           "food_type": {
@@ -1493,6 +2147,50 @@
         "type": "object",
         "title": "FoodTypeBody"
       },
+      "FoodTypeSet": {
+        "properties": {
+          "food_type": {
+            "type": "string",
+            "title": "Food Type"
+          },
+          "food_type_picked": {
+            "type": "boolean",
+            "title": "Food Type Picked"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_type",
+          "food_type_picked",
+          "types"
+        ],
+        "title": "FoodTypeSet"
+      },
+      "FoodTypes": {
+        "properties": {
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "types"
+        ],
+        "title": "FoodTypes"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1505,6 +2203,103 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HomeAssistantStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "connected"
+        ],
+        "title": "HomeAssistantStatus"
+      },
+      "Me": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Mealie user id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "household_slug": {
+            "type": "string",
+            "title": "Household Slug",
+            "description": "Mealie household, used for Mealie's own on-hand flag."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "household_slug"
+        ],
+        "title": "Me"
+      },
+      "MealieUnit": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pluralName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pluralname"
+          },
+          "abbreviation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abbreviation"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "MealieUnit",
+        "description": "A Mealie unit, passed through as Mealie sent it."
       },
       "MoveBody": {
         "properties": {
@@ -1535,6 +2330,41 @@
         "type": "object",
         "title": "MoveBody"
       },
+      "Moved": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created",
+            "description": "False when a Mealie food by that name already existed."
+          },
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "barcodes": {
+            "type": "integer",
+            "title": "Barcodes",
+            "description": "Barcodes that moved with it."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "created",
+          "event",
+          "barcodes"
+        ],
+        "title": "Moved"
+      },
       "NewFoodBody": {
         "properties": {
           "name": {
@@ -1554,6 +2384,198 @@
           "name"
         ],
         "title": "NewFoodBody"
+      },
+      "Ok": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Always true."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "title": "Ok"
+      },
+      "Pantry": {
+        "properties": {
+          "foods": {
+            "items": {
+              "$ref": "#/components/schemas/PantryFood"
+            },
+            "type": "array",
+            "title": "Foods"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Types",
+            "description": "Food types in display order, Other last."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "foods",
+          "types"
+        ],
+        "title": "Pantry"
+      },
+      "PantryFood": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "quantity",
+              "presence",
+              "staple"
+            ],
+            "title": "Tracking"
+          },
+          "base_unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml",
+              "piece"
+            ],
+            "title": "Base Unit"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "Total in the base unit, for quantity foods."
+          },
+          "have": {
+            "type": "boolean",
+            "title": "Have"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StockItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "display": {
+            "type": "string",
+            "title": "Display",
+            "description": "Ready to show: \"2.5 sticks\", \"have\", \"out\", \"always have\"."
+          },
+          "count_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Unit",
+            "description": "What stock is counted in (\"stick\"); null shows the base unit."
+          },
+          "count_value": {
+            "type": "number",
+            "title": "Count Value",
+            "description": "Base units in one count unit, so +/- can step by one."
+          },
+          "stepper": {
+            "type": "boolean",
+            "title": "Stepper",
+            "description": "Counted in whole things, so a +/- stepper makes sense."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mise",
+              "mealie"
+            ],
+            "title": "Source",
+            "description": "mealie when Mise has no record and \"have\" comes from Mealie's on-hand flag."
+          },
+          "package_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Label"
+          },
+          "package_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Amount"
+          },
+          "food_type": {
+            "type": "string",
+            "title": "Food Type"
+          },
+          "food_type_picked": {
+            "type": "boolean",
+            "title": "Food Type Picked",
+            "description": "False when food_type is Mise's guess from the name."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "low",
+              "out"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "tracking",
+          "base_unit",
+          "quantity",
+          "have",
+          "items",
+          "display",
+          "count_unit",
+          "count_value",
+          "stepper",
+          "source",
+          "package_label",
+          "package_amount",
+          "food_type",
+          "food_type_picked",
+          "status"
+        ],
+        "title": "PantryFood"
       },
       "PutAwayBody": {
         "properties": {
@@ -1600,6 +2622,529 @@
         ],
         "title": "PutAwayChoice"
       },
+      "PutAwayDone": {
+        "properties": {
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Event"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when everything was skipped."
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PutAwayItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "What's still waiting."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "items"
+        ],
+        "title": "PutAwayDone"
+      },
+      "PutAwayItem": {
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "title": "Item Id"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "display": {
+            "type": "string",
+            "title": "Display"
+          },
+          "suggested_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Amount",
+            "description": "In the base unit; null when unknown."
+          },
+          "suggested_text": {
+            "type": "string",
+            "title": "Suggested Text"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "applied",
+              "skipped",
+              "ignored"
+            ],
+            "title": "Status"
+          },
+          "seen_at": {
+            "type": "string",
+            "title": "Seen At"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          },
+          "tracking": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "quantity",
+                  "presence",
+                  "staple"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking"
+          },
+          "base_unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "g",
+                  "ml",
+                  "piece"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Unit"
+          },
+          "count_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Label"
+          },
+          "buy_units": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Buy Units"
+          },
+          "needs_amount": {
+            "type": "boolean",
+            "title": "Needs Amount",
+            "description": "A quantity food with no suggested amount: ask how much."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item_id",
+          "list_id",
+          "food_id",
+          "food_name",
+          "display",
+          "suggested_amount",
+          "suggested_text",
+          "status",
+          "seen_at",
+          "event_id",
+          "tracking",
+          "base_unit",
+          "count_label",
+          "buy_units",
+          "needs_amount"
+        ],
+        "title": "PutAwayItem",
+        "description": "A shopping-list item checked off in Mealie, waiting to go into stock."
+      },
+      "PutAwayPending": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PutAwayItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "auto_hours": {
+            "type": "integer",
+            "title": "Auto Hours",
+            "description": "Unconfirmed items go in with their suggested amount after this."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "auto_hours"
+        ],
+        "title": "PutAwayPending"
+      },
+      "RecentCooked": {
+        "properties": {
+          "cooked": {
+            "items": {
+              "$ref": "#/components/schemas/CookedRecord"
+            },
+            "type": "array",
+            "title": "Cooked"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cooked"
+        ],
+        "title": "RecentCooked"
+      },
+      "RecipeCheck": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "title": "Recipe Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "servings": {
+            "type": "number",
+            "title": "Servings"
+          },
+          "recipe_servings": {
+            "type": "number",
+            "title": "Recipe Servings"
+          },
+          "scale": {
+            "type": "number",
+            "title": "Scale"
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Nothing short or missing."
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Lines per status."
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CheckLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "slug",
+          "name",
+          "servings",
+          "recipe_servings",
+          "scale",
+          "ready",
+          "counts",
+          "lines"
+        ],
+        "title": "RecipeCheck"
+      },
+      "RecipeSummary": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "image"
+        ],
+        "title": "RecipeSummary"
+      },
+      "RecipeUnit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Mealie unit name; empty for none (\"2 eggs\")."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "recipes": {
+            "type": "integer",
+            "title": "Recipes",
+            "description": "How many recipes use it."
+          },
+          "converts": {
+            "type": "boolean",
+            "title": "Converts"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own",
+            "description": "One of the food's own units."
+          },
+          "unit_label": {
+            "type": "string",
+            "title": "Unit Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "recipes",
+          "converts",
+          "relation",
+          "own",
+          "unit_label"
+        ],
+        "title": "RecipeUnit",
+        "description": "A unit your recipes ask for this food in."
+      },
+      "Recipes": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeSummary"
+            },
+            "type": "array",
+            "title": "Recipes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipes"
+        ],
+        "title": "Recipes"
+      },
+      "Removed": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "barcodes": {
+            "type": "integer",
+            "title": "Barcodes",
+            "description": "Barcodes that went with it (or forgot it, when removed)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "barcodes"
+        ],
+        "title": "Removed"
+      },
+      "SavedUnit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Null for a standard unit (gallon)."
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "buy": {
+            "type": "boolean",
+            "title": "Buy",
+            "description": "You buy it like this (box, 2 lb bag)."
+          },
+          "recipe": {
+            "type": "boolean",
+            "title": "Recipe",
+            "description": "Recipes ask for it (stick, clove)."
+          },
+          "default_buy": {
+            "type": "boolean",
+            "title": "Default Buy",
+            "description": "The size a shortfall goes on the shopping list as."
+          },
+          "plural": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plural"
+          },
+          "converts": {
+            "type": "boolean",
+            "title": "Converts",
+            "description": "Whether Mise can turn it into the base unit."
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation",
+            "description": "\"1 box = 4 sticks\", for display."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "of",
+          "buy",
+          "recipe",
+          "default_buy",
+          "plural",
+          "converts",
+          "relation"
+        ],
+        "title": "SavedUnit"
+      },
       "ScanBody": {
         "properties": {
           "food_id": {
@@ -1636,6 +3181,35 @@
         ],
         "title": "ScanBody"
       },
+      "Scanned": {
+        "properties": {
+          "barcode": {
+            "$ref": "#/components/schemas/Barcode"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Event"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when add was false."
+          },
+          "stock": {
+            "$ref": "#/components/schemas/FoodStock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "barcode",
+          "event",
+          "stock"
+        ],
+        "title": "Scanned"
+      },
       "SetBody": {
         "properties": {
           "amount": {
@@ -1663,6 +3237,210 @@
         },
         "type": "object",
         "title": "SetBody"
+      },
+      "Settings": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "tracking": {
+            "type": "string",
+            "enum": [
+              "quantity",
+              "presence",
+              "staple"
+            ],
+            "title": "Tracking"
+          },
+          "base_unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml",
+              "piece"
+            ],
+            "title": "Base Unit"
+          },
+          "grams_per_cup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams Per Cup"
+          },
+          "grams_per_piece": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grams Per Piece"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/SavedUnit"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "count_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count Unit"
+          },
+          "min_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Amount",
+            "description": "Running low below this, in the base unit."
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved",
+            "description": "False when nothing is stored yet and these are defaults."
+          },
+          "effective_grams_per_cup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Grams Per Cup",
+            "description": "grams_per_cup, or Mise's default for the food."
+          },
+          "effective_grams_per_piece": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Grams Per Piece"
+          },
+          "package_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Amount",
+            "description": "One default buy unit, in the base unit."
+          },
+          "package_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package Label",
+            "description": "The default buy unit's name."
+          },
+          "package_text": {
+            "type": "string",
+            "title": "Package Text"
+          },
+          "min_text": {
+            "type": "string",
+            "title": "Min Text"
+          },
+          "count_label": {
+            "type": "string",
+            "title": "Count Label",
+            "description": "The count unit as a plural label: \"sticks\"."
+          },
+          "starter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Starter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Usual units for this food, when Mise knows them."
+          },
+          "uses_starter": {
+            "type": "boolean",
+            "title": "Uses Starter"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "tracking",
+          "base_unit",
+          "grams_per_cup",
+          "grams_per_piece",
+          "units",
+          "count_unit",
+          "min_amount",
+          "saved",
+          "effective_grams_per_cup",
+          "effective_grams_per_piece",
+          "package_amount",
+          "package_label",
+          "package_text",
+          "min_text",
+          "count_label",
+          "starter",
+          "uses_starter"
+        ],
+        "title": "Settings",
+        "description": "How a food is counted."
+      },
+      "SettingsAndStock": {
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/Settings"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/FoodStock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "settings",
+          "stock"
+        ],
+        "title": "SettingsAndStock"
       },
       "SettingsBody": {
         "properties": {
@@ -1776,6 +3554,95 @@
         "type": "object",
         "title": "SettingsBody"
       },
+      "ShoppingList": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ShoppingList"
+      },
+      "ShoppingLists": {
+        "properties": {
+          "lists": {
+            "items": {
+              "$ref": "#/components/schemas/ShoppingList"
+            },
+            "type": "array",
+            "title": "Lists"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default",
+            "description": "The list to use without asking, if there is one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lists",
+          "default"
+        ],
+        "title": "ShoppingLists"
+      },
+      "Shortfall": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated",
+            "description": "Items Mealie merged into ones already on the list."
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "added",
+          "updated",
+          "items",
+          "message"
+        ],
+        "title": "Shortfall"
+      },
       "ShortfallBody": {
         "properties": {
           "servings": {
@@ -1803,6 +3670,310 @@
         },
         "type": "object",
         "title": "ShortfallBody"
+      },
+      "Starter": {
+        "properties": {
+          "count_unit": {
+            "type": "string",
+            "title": "Count Unit"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/Unit"
+            },
+            "type": "array",
+            "title": "Units"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "count_unit",
+          "units",
+          "summary"
+        ],
+        "title": "Starter",
+        "description": "The usual units for a common food (butter: bought by the box, counted in sticks)."
+      },
+      "StockChange": {
+        "properties": {
+          "row_id": {
+            "type": "integer",
+            "title": "Row Id"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "row_id",
+          "before",
+          "after"
+        ],
+        "title": "StockChange",
+        "description": "One stock row before and after a change. before is null for a new row, after for a removed one."
+      },
+      "StockChanged": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "stock": {
+            "$ref": "#/components/schemas/FoodStock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "stock"
+        ],
+        "title": "StockChanged"
+      },
+      "StockItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity",
+            "description": "In the food's base unit; null for have/don't foods."
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "use_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use By"
+          },
+          "opened": {
+            "type": "integer",
+            "title": "Opened",
+            "description": "1 once opened, else 0."
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "food_id",
+          "quantity",
+          "location",
+          "use_by",
+          "opened",
+          "created_at"
+        ],
+        "title": "StockItem",
+        "description": "One row of stock: a package or a have/don't mark."
+      },
+      "SyncResult": {
+        "properties": {
+          "cooked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cooked",
+            "description": "Summaries of I Made This deductions made."
+          },
+          "new_put_away": {
+            "type": "integer",
+            "title": "New Put Away"
+          },
+          "auto_put_away": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Put Away"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cooked",
+          "new_put_away",
+          "auto_put_away"
+        ],
+        "title": "SyncResult"
+      },
+      "SyncStatus": {
+        "properties": {
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "interval": {
+            "type": "number",
+            "title": "Interval",
+            "description": "Seconds between checks."
+          },
+          "home_assistant": {
+            "$ref": "#/components/schemas/HomeAssistantStatus"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "running",
+          "last_error",
+          "interval",
+          "home_assistant"
+        ],
+        "title": "SyncStatus"
+      },
+      "Undone": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event"
+        ],
+        "title": "Undone"
+      },
+      "Unit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount",
+            "description": "Null for a standard unit (gallon)."
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "buy": {
+            "type": "boolean",
+            "title": "Buy",
+            "description": "You buy it like this (box, 2 lb bag)."
+          },
+          "recipe": {
+            "type": "boolean",
+            "title": "Recipe",
+            "description": "Recipes ask for it (stick, clove)."
+          },
+          "default_buy": {
+            "type": "boolean",
+            "title": "Default Buy",
+            "description": "The size a shortfall goes on the shopping list as."
+          },
+          "plural": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plural"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "of",
+          "buy",
+          "recipe",
+          "default_buy",
+          "plural"
+        ],
+        "title": "Unit",
+        "description": "One of a food's own units: 1 <name> = <amount> <of>."
       },
       "UnitBody": {
         "properties": {

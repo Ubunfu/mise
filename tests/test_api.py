@@ -1,4 +1,4 @@
-from .conftest import FLOUR, RECIPE
+from .conftest import FLOUR, RECIPE, CheckedClient
 
 
 def test_requires_token(client):
@@ -69,6 +69,6 @@ def test_unreachable_mealie_is_clear_error(db):
 
     mealie = MealieClient("http://mealie:9000", "service", transport=httpx.MockTransport(down))
     app = create_app(Settings(db_path=":memory:"), db, mealie)
-    r = TestClient(app).get("/api/me", headers={"Authorization": "Bearer tok-ryan"})
+    r = CheckedClient(app).get("/api/me", headers={"Authorization": "Bearer tok-ryan"})
     assert r.status_code == 502
     assert "Can't reach Mealie at http://mealie:9000" in r.json()["detail"]

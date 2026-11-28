@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import barcodes, foodtypes, putaway
+from . import schemas as api
 from .barcodes import OpenFoodFacts
 from .check import check_recipe, shortfall_items
 from .cooking import deduct_recipe, recent_cooked
@@ -169,6 +170,14 @@ class ShortfallBody(BaseModel):
     shopping_list_id: str | None = None
 
 
+def returns(model: type[BaseModel]) -> dict[str, Any]:
+    """Document a route's 200 response as `model` without serializing through it.
+
+    The route's dict goes out exactly as built; see mise/schemas.py.
+    """
+    return {"response_model": None, "responses": {200: {"model": model, "description": model.__doc__ or "OK"}}}
+
+
 def create_app(
     settings: Settings | None = None,
     db: Database | None = None,
@@ -308,15 +317,15 @@ def create_app(
 
     # ---- API -------------------------------------------------------------
 
-    @app.get("/api/health")
+    @app.get("/api/health", **returns(api.Ok))
     def health() -> dict:
         return {"ok": True}
 
-    @app.get("/api/me")
+    @app.get("/api/me", **returns(api.Me))
     def me(user: UserDep) -> dict:
         return user.model_dump()
 
-    @app.get("/api/pantry")
+    @app.get("/api/pantry", **returns(api.Pantry))
     def pantry(user: UserDep, all_foods: bool = False, q: str | None = None) -> dict:
         """Foods Mise knows about, plus (with all_foods) every Mealie food so you can start tracking one."""
         # One call for every Mealie food: gives names and Mealie's on-hand flag for tracked foods too.
@@ -362,17 +371,17 @@ def create_app(
             return "low"
         return "ok"
 
-    @app.get("/api/food-types")
+    @app.get("/api/food-types", **returns(api.FoodTypes))
     def food_types(user: UserDep) -> dict:
         return {"types": foodtypes.ordered(stock.food_types().values())}
 
-    @app.put("/api/foods/{food_id}/type")
+    @app.put("/api/foods/{food_id}/type", **returns(api.FoodTypeSet))
     def set_food_type(user: UserDep, food_id: str, body: FoodTypeBody) -> dict:
         name = food_name(user, food_id)
         t, picked = stock.set_food_type(food_id, name, body.food_type, user.name)
         return {"food_type": t, "food_type_picked": picked, "types": foodtypes.ordered(stock.food_types().values())}
 
-    @app.post("/api/foods")
+    @app.post("/api/foods", **returns(api.CreatedFood))
     def create_food(user: UserDep, body: NewFoodBody) -> dict:
         """Make a new Mealie food, or use the one already called that."""
         f, created = find_or_create_food(user, body.name)
@@ -380,7 +389,7 @@ def create_app(
             stock.save_settings(FoodSettings(food_id=f["id"], food_name=f.get("name", "")), user.name)
         return {"food_id": f["id"], "food_name": f.get("name", ""), "created": created}
 
-    @app.post("/api/foods/{food_id}/move")
+    @app.post("/api/foods/{food_id}/move", **returns(api.Moved))
     def move_food(user: UserDep, food_id: str, body: MoveBody) -> dict:
         """This pantry entry is really another food (or should be called something else).
 
@@ -398,12 +407,12 @@ def create_app(
         moved = stock.move_food(food_id, target["id"], target.get("name", ""), user.name, old_name=old)
         return {"food_id": target["id"], "food_name": target.get("name", ""), "created": created, **moved}
 
-    @app.delete("/api/foods/{food_id}")
+    @app.delete("/api/foods/{food_id}", **returns(api.Removed))
     def remove_food(user: UserDep, food_id: str) -> dict:
         """Take a food out of Mise's pantry. The Mealie food itself stays, since recipes may use it."""
         return stock.forget_food(food_id, user.name, food_name(user, food_id))
 
-    @app.get("/api/foods/{food_id}")
+    @app.get("/api/foods/{food_id}", **returns(api.Food))
     def food(user: UserDep, food_id: str) -> dict:
         name = food_name(user, food_id)
         t, picked = stock.food_type(food_id, name)
@@ -419,14 +428,14 @@ def create_app(
             "unit_choices": UNIT_CHOICES,
         }
 
-    @app.post("/api/foods/{food_id}/starter")
+    @app.post("/api/foods/{food_id}/starter", **returns(api.SettingsAndStock))
     def use_starter(user: UserDep, food_id: str) -> dict:
         """Switch a common food to its usual units (bought by the box, counted in sticks)."""
         name = food_name(user, food_id)
         saved = stock.apply_starter(food_id, name, user.name)
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
-    @app.put("/api/foods/{food_id}/settings")
+    @app.put("/api/foods/{food_id}/settings", **returns(api.SettingsAndStock))
     def save_settings(user: UserDep, food_id: str, body: SettingsBody) -> dict:
         name = body.food_name or food_name(user, food_id)
         current = stock.settings(food_id, name)
@@ -469,7 +478,7 @@ def create_app(
         saved = stock.save_settings(s, user.name)
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
-    @app.post("/api/foods/{food_id}/add")
+    @app.post("/api/foods/{food_id}/add", **returns(api.StockChanged))
     def add(user: UserDep, food_id: str, body: AddBody) -> dict:
         name = food_name(user, food_id)
         s = stock.settings(food_id, name)
@@ -479,14 +488,14 @@ def create_app(
         ev = stock.add(food_id, amount, user.name, food_name=name, location=body.location, use_by=body.use_by)
         return {"event": ev, "stock": stock.food_stock(food_id, name).to_dict()}
 
-    @app.post("/api/foods/{food_id}/use")
+    @app.post("/api/foods/{food_id}/use", **returns(api.StockChanged))
     def use(user: UserDep, food_id: str, body: UseBody) -> dict:
         name = food_name(user, food_id)
         amount = amount_in_base(food_id, name, body.amount, body.amount_text)
         ev = stock.use(food_id, amount, user.name, food_name=name)
         return {"event": ev, "stock": stock.food_stock(food_id, name).to_dict()}
 
-    @app.post("/api/foods/{food_id}/set")
+    @app.post("/api/foods/{food_id}/set", **returns(api.StockChanged))
     def set_total(user: UserDep, food_id: str, body: SetBody) -> dict:
         name = food_name(user, food_id)
         amount = amount_in_base(food_id, name, body.amount, body.amount_text)
@@ -495,7 +504,7 @@ def create_app(
         ev = stock.set_total(food_id, amount, user.name, food_name=name)
         return {"event": ev, "stock": stock.food_stock(food_id, name).to_dict()}
 
-    @app.get("/api/recipes")
+    @app.get("/api/recipes", **returns(api.Recipes))
     def recipes(user: UserDep, q: str | None = None) -> dict:
         items = as_user(user).recipes(q)
         return {
@@ -505,13 +514,13 @@ def create_app(
             ]
         }
 
-    @app.get("/api/recipes/{slug}/check")
+    @app.get("/api/recipes/{slug}/check", **returns(api.RecipeCheck))
     def check(user: UserDep, slug: str, servings: Annotated[float | None, Query(gt=0)] = None) -> dict:
         recipe = as_user(user).recipe(slug)
         result = check_recipe(recipe, stock, servings=servings, household_slug=user.household_slug)
         return result.to_dict()
 
-    @app.get("/api/shopping-lists")
+    @app.get("/api/shopping-lists", **returns(api.ShoppingLists))
     def shopping_lists(user: UserDep) -> dict:
         lists = as_user(user).shopping_lists()
         return {
@@ -519,7 +528,7 @@ def create_app(
             "default": settings.shopping_list_id or (lists[0]["id"] if len(lists) == 1 else None),
         }
 
-    @app.post("/api/recipes/{slug}/shortfall")
+    @app.post("/api/recipes/{slug}/shortfall", **returns(api.Shortfall))
     def add_shortfall(user: UserDep, slug: str, body: ShortfallBody) -> dict:
         client = as_user(user)
         list_id = body.shopping_list_id or settings.shopping_list_id
@@ -546,21 +555,21 @@ def create_app(
 
     # ---- cooking and put-away (phase 3) ------------------------------------
 
-    @app.post("/api/recipes/{slug}/cooked", tags=["Cooking and put-away"])
+    @app.post("/api/recipes/{slug}/cooked", tags=["Cooking and put-away"], **returns(api.Cooked))
     def cooked(user: UserDep, slug: str, body: ShortfallBody) -> dict:
         """Take a recipe's ingredients out by hand, e.g. for something not logged in Mealie."""
         recipe = as_user(user).recipe(slug)
         return deduct_recipe(stock, recipe, user.name, servings=body.servings)
 
-    @app.get("/api/cooked/recent")
+    @app.get("/api/cooked/recent", **returns(api.RecentCooked))
     def cooked_recent(user: UserDep) -> dict:
         return {"cooked": recent_cooked(stock)}
 
-    @app.get("/api/put-away")
+    @app.get("/api/put-away", **returns(api.PutAwayPending))
     def put_away_list(user: UserDep) -> dict:
         return {"items": putaway.pending(stock), "auto_hours": putaway.AUTO_APPLY_HOURS}
 
-    @app.post("/api/put-away")
+    @app.post("/api/put-away", **returns(api.PutAwayDone))
     def put_away_confirm(user: UserDep, body: PutAwayBody) -> dict:
         event = putaway.apply(stock, user.name, [c.model_dump() for c in body.items])
         return {"event": event, "items": putaway.pending(stock)}
@@ -569,6 +578,7 @@ def create_app(
 
     @app.post(
         "/api/barcodes/decode",
+        **returns(api.DecodedBarcodes),
         openapi_extra={"requestBody": {"required": True, "content": {
             "image/jpeg": {"schema": {"type": "string", "format": "binary"}},
             "image/png": {"schema": {"type": "string", "format": "binary"}},
@@ -579,11 +589,11 @@ def create_app(
         data = await request.body()
         return {"codes": await run_in_threadpool(barcodes.decode_image, data)}
 
-    @app.get("/api/barcodes/{code}")
+    @app.get("/api/barcodes/{code}", **returns(api.Barcode))
     def barcode_lookup(user: UserDep, code: str) -> dict:
         return barcodes.lookup(stock, off, code, as_user(user).foods())
 
-    @app.post("/api/barcodes/{code}")
+    @app.post("/api/barcodes/{code}", **returns(api.Scanned))
     def barcode_scan(user: UserDep, code: str, body: ScanBody) -> dict:
         """Remember which food this barcode is, and (unless add is false) put it into stock."""
         name = food_name(user, body.food_id)
@@ -592,14 +602,14 @@ def create_app(
         result = barcodes.lookup(stock, off, code, [{"id": body.food_id, "name": name}])
         return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict()}
 
-    @app.post("/api/sync")
+    @app.post("/api/sync", **returns(api.SyncResult))
     def sync_now(user: UserDep) -> dict:
         result = syncer.run_once()
         if syncer.last_error:
             raise HTTPException(502, syncer.last_error)
         return result
 
-    @app.get("/api/sync/status")
+    @app.get("/api/sync/status", **returns(api.SyncStatus))
     def sync_status(user: UserDep) -> dict:
         return {
             "running": start_sync,
@@ -608,17 +618,17 @@ def create_app(
             "home_assistant": {"enabled": bridge is not None, "connected": bool(bridge and bridge.connected)},
         }
 
-    @app.post("/api/hooks/mealie")
+    @app.post("/api/hooks/mealie", **returns(api.Ok))
     async def mealie_hook(request: Request) -> dict:
         """Target for a Mealie JSON notifier. The body is ignored; it only triggers a check now."""
         syncer.poke()
         return {"ok": True}
 
-    @app.get("/api/activity")
+    @app.get("/api/activity", **returns(api.Activity))
     def activity(user: UserDep, before: int | None = None, limit: Annotated[int, Query(le=200)] = 50) -> dict:
         return {"events": stock.activity(limit, before)}
 
-    @app.post("/api/activity/{event_id}/undo")
+    @app.post("/api/activity/{event_id}/undo", **returns(api.Undone))
     def undo(user: UserDep, event_id: int) -> dict:
         return {"event": stock.undo(event_id, user.name)}
 
