@@ -1,6 +1,7 @@
 """Write Mise's OpenAPI spec to openapi.json at the repo root.
 
-FastAPI builds the spec from the routes and request models in ``mise/app.py``;
+FastAPI builds the spec from the routes and request models in ``mise/app.py``
+and the response models in ``mise/schemas.py``;
 the running app serves it at /api/openapi.json and the explorer at /api/docs.
 The copy in the repo is for reading and diffing, and a test fails when it no
 longer matches the code. Regenerate it with::

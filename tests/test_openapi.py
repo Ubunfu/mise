@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from mise.openapi import SPEC_PATH, build_spec, render
 from mise.app import STATIC
+
+from .conftest import CheckedClient
 
 
 def test_committed_spec_matches_code():
@@ -69,7 +73,7 @@ def test_framework_default_docs_paths_are_off(client):
 
 
 def test_auth_still_required_and_accepted(client):
-    anon = TestClient(client.app)
+    anon = CheckedClient(client.app)
     assert anon.get("/api/me").status_code == 401
     assert anon.get("/api/me", headers={"Authorization": "Basic abc"}).status_code == 401
     assert anon.get("/api/me", headers={"Authorization": "bearer tok-ryan"}).json()["name"] == "Ryan"
@@ -78,3 +82,41 @@ def test_auth_still_required_and_accepted(client):
 
 def test_spec_file_is_valid_json():
     assert json.loads(SPEC_PATH.read_text(encoding="utf-8"))["info"]["title"] == "Mise"
+
+
+def test_every_response_is_typed(client):
+    # No more bare "object" responses: each 200 points at a model with its fields listed.
+    spec = client.get("/api/openapi.json").json()
+    schemas = spec["components"]["schemas"]
+    for path, ops in spec["paths"].items():
+        for method, op in ops.items():
+            schema = op["responses"]["200"]["content"]["application/json"]["schema"]
+            assert "$ref" in schema, f"{method.upper()} {path} has an untyped response"
+            model = schemas[schema["$ref"].rsplit("/", 1)[-1]]
+            assert model["properties"], f"{method.upper()} {path}"
+
+
+def test_typed_response_lists_its_fields(client):
+    spec = client.get("/api/openapi.json").json()
+    s = spec["components"]["schemas"]
+    assert s["StockChanged"]["properties"]["stock"] == {"$ref": "#/components/schemas/FoodStock"}
+    assert set(s["FoodStock"]["required"]) >= {"food_id", "quantity", "have", "display", "stepper"}
+    assert s["PantryFood"]["properties"]["status"]["enum"] == ["ok", "low", "out"]
+    # Barcode fields only sent once the barcode is matched to a food aren't required.
+    assert "amount" not in s["Barcode"]["required"] and "matched" in s["Barcode"]["required"]
+
+
+def test_checked_client_catches_a_response_the_spec_doesnt_describe(client):
+    from mise import schemas
+
+    class Wrong(schemas.Model):
+        okay: bool
+
+    route = next(r for r in client.app.routes if isinstance(r, APIRoute) and r.path == "/api/health")
+    saved = route.responses[200]["model"]
+    route.responses[200]["model"] = Wrong
+    try:
+        with pytest.raises(Exception, match="okay"):
+            client.get("/api/health")
+    finally:
+        route.responses[200]["model"] = saved

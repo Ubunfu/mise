@@ -14,7 +14,7 @@ from mise.mealie import MealieClient
 from mise.stock import FoodSettings
 from mise.sync import Syncer
 
-from .conftest import BUTTER, CUMIN, EGGS, FLOUR, RECIPE, SALT, TBSP, pkg
+from .conftest import BUTTER, CUMIN, EGGS, FLOUR, RECIPE, SALT, TBSP, CheckedClient, pkg
 
 LB = {"id": str(uuid.uuid4()), "name": "pound", "abbreviation": "lb"}
 
@@ -200,7 +200,7 @@ def test_no_default_waits_for_a_person(stocked, fake, syncer, db):
 @pytest.fixture
 def api(db, fake, mealie):
     app = create_app(Settings(db_path=":memory:", mealie_token="service"), db, mealie, start_sync=False)
-    c = TestClient(app)
+    c = CheckedClient(app)
     c.headers["Authorization"] = "Bearer tok-ryan"
     return c
 

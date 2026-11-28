@@ -5,6 +5,7 @@ import uuid
 
 import httpx
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from mise.app import create_app
@@ -133,6 +134,31 @@ class FakeOFF:
         return httpx.Response(200, json={"code": code, "status": 1, "product": p})
 
 
+def documented_route(app, method: str, path: str) -> APIRoute | None:
+    """The route in the spec that serves this request, if any."""
+    for route in app.routes:
+        if isinstance(route, APIRoute) and method in route.methods and route.path_regex.match(path):
+            return route if route.include_in_schema else None
+    return None
+
+
+class CheckedClient(TestClient):
+    """A TestClient that checks every successful API response against the model in the spec.
+
+    So the whole test suite keeps mise/schemas.py honest: a key the spec doesn't
+    list, a missing one, or a wrong type fails the test that got it.
+    """
+
+    def request(self, method, url, *args, **kwargs):
+        r = super().request(method, url, *args, **kwargs)
+        route = documented_route(self.app, method.upper(), r.request.url.path)
+        if r.status_code == 200 and route:
+            model = (route.responses.get(200) or {}).get("model")
+            assert model is not None, f"{method} {route.path} has no documented response model"
+            model.model_validate_json(r.content)
+        return r
+
+
 @pytest.fixture
 def off_fake():
     return FakeOFF()
@@ -158,7 +184,7 @@ def client(db, fake, off_fake):
     mealie = MealieClient("http://mealie", "service", transport=httpx.MockTransport(fake.handler))
     off = OpenFoodFacts(transport=httpx.MockTransport(off_fake.handler))
     app = create_app(Settings(mealie_url="http://mealie", mealie_token="service", db_path=":memory:"), db, mealie, off=off)
-    c = TestClient(app)
+    c = CheckedClient(app)
     c.headers["Authorization"] = "Bearer tok-ryan"
     return c
 
