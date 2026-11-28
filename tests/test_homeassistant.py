@@ -69,8 +69,9 @@ def pantry(stock):
 @pytest.fixture
 def bridge(pantry):
     client = FakeClient()
-    b = HomeAssistantBridge(pantry, host="broker", version="test", client=client,
-                            food_names=lambda: {FLOUR["id"]: "Flour", EGGS["id"]: "Egg", CUMIN["id"]: "Cumin"})
+    b = HomeAssistantBridge(pantry, host="broker", version="test", client=client, shopping_list=True,
+                            food_names=lambda: {FLOUR["id"]: "Flour", EGGS["id"]: "Egg", CUMIN["id"]: "Cumin"},
+                            shopping_lists=lambda: [{"id": "L", "name": "Groceries"}])
     b.start()
     b._on_connect(client, None, None, OK)
     yield b
@@ -81,46 +82,63 @@ def test_connect_announces_entities_and_state(bridge):
     c = bridge.client
     assert c.will == ("mise/status", "offline", True)
     assert "mise/command/#" in c.subscribed and "homeassistant/status" in c.subscribed
+    assert "homeassistant/sensor/mise/+/config" in c.subscribed  # to find old per-food sensors
     topics = c.topics()
     for t in [
+        "homeassistant/sensor/mise/low_or_out/config",
         "homeassistant/sensor/mise/to_put_away/config",
-        "homeassistant/sensor/mise/running_low/config",
-        "homeassistant/sensor/mise/use_soon/config",
-        "homeassistant/sensor/mise/out_of/config",
+        "homeassistant/sensor/mise/expiring_soon/config",
+        "homeassistant/sensor/mise/shopping_list/config",
         "homeassistant/sensor/mise/last_change/config",
         "homeassistant/event/mise/activity/config",
         "homeassistant/button/mise/undo_last/config",
         "homeassistant/button/mise/sync/config",
-        f"homeassistant/sensor/mise/food_{FLOUR['id']}/config",
-        f"homeassistant/sensor/mise/food_{EGGS['id']}/config",
     ]:
         assert t in topics, t
-    assert f"homeassistant/sensor/mise/food_{SALT['id']}/config" not in topics  # staples aren't counted
+    # No per-food stock sensors any more.
+    assert not [t for t in topics if "/food_" in t]
     assert c.last("mise/status") == "online"
-    cfg = c.last(f"homeassistant/sensor/mise/food_{FLOUR['id']}/config")
-    assert cfg["name"] == "Flour stock" and cfg["unit_of_measurement"] == "g" and cfg["device_class"] == "weight"
+    cfg = c.last("homeassistant/sensor/mise/low_or_out/config")
+    assert cfg["name"] == "Low or out" and cfg["value_template"] == "{{ value_json.low_or_out.count }}"
     assert cfg["device"]["identifiers"] == ["mise"] and cfg["availability_topic"] == "mise/status"
-    eggs = c.last(f"homeassistant/sensor/mise/food_{EGGS['id']}/config")
-    assert "unit_of_measurement" not in eggs  # pieces have no unit
 
 
-def test_state_summaries(bridge):
+def test_low_or_out_matches_the_pantry(bridge):
+    s = bridge.client.last("mise/state")["low_or_out"]
+    # Cumin is a have/don't food with none on hand; flour is under its Running low amount; salt is a staple.
+    assert s["count"] == 2
+    assert s["attributes"]["names"] == ["Cumin", "Flour"]  # out first, then low
+    assert s["attributes"]["items"] == [
+        {"food": "Cumin", "status": "out", "have": "out"},
+        {"food": "Flour", "status": "low", "have": "300 g", "low_below": "500 g"},
+    ]
+    assert s["attributes"]["out"] == 1 and s["attributes"]["low"] == 1 and s["attributes"]["more"] == 0
+
+
+def test_expiring_soon(bridge, pantry):
+    s = bridge.client.last("mise/state")["expiring"]
+    soon = (date.today() + timedelta(days=2)).isoformat()
+    assert s["count"] == 1
+    assert s["attributes"]["items"] == [{"food": "Egg", "use_by": soon, "days_left": 2, "have": "12"}]
+    assert s["attributes"]["within_days"] == 3
+    # Already past its date: still listed, with negative days.
+    pantry.add(CUMIN["id"], None, "Ryan", use_by=(date.today() - timedelta(days=1)).isoformat())
+    bridge.publish_all()
+    s = bridge.client.last("mise/state")["expiring"]
+    assert s["attributes"]["names"] == ["Cumin", "Egg"] and s["attributes"]["expired"] == 1
+
+
+def test_state_last_change(bridge):
     s = bridge.client.last("mise/state")
-    assert s["low"]["count"] == 1 and s["low"]["attributes"]["foods"] == ["Flour"]
-    assert s["use_soon"]["attributes"]["foods"] == ["Egg"]
-    assert s["out"]["attributes"]["foods"] == ["Cumin"]  # presence food with nothing on hand
     assert s["put_away"]["count"] == 0
     assert s["last_change"]["summary"].startswith("Changed settings for Cumin")
-    flour = bridge.client.last(f"mise/food/{FLOUR['id']}")
-    assert flour["quantity"] == 300 and flour["display"] == "300 g" and flour["running_low"] is True
 
 
 def test_changes_publish_state_and_event(bridge, pantry):
     bridge.client.published.clear()
     ev = pantry.add(FLOUR["id"], 907, "Sam")
     bridge.publish_all()  # what the background thread does after a write
-    assert bridge.client.last(f"mise/food/{FLOUR['id']}")["quantity"] == 1207
-    assert bridge.client.last("mise/state")["low"]["count"] == 0
+    assert bridge.client.last("mise/state")["low_or_out"]["attributes"]["names"] == ["Cumin"]
     event = bridge.client.last("mise/event")
     assert event == {
         "event_type": "add", "summary": ev["summary"], "user": "Sam", "event_id": ev["id"],
@@ -161,15 +179,77 @@ def test_sync_button(pantry):
     assert calls == [1]
 
 
-def test_food_no_longer_counted_is_removed(bridge, pantry):
-    pantry.save_settings(FoodSettings(EGGS["id"], "Egg", "presence"), "Ryan")
-    bridge.client.published.clear()
+def test_old_sensors_are_removed(pantry):
+    # What an earlier version left behind.
+    with pantry.db.tx() as conn:
+        conn.execute("INSERT INTO sync_state (key, value) VALUES ('ha_foods', ?)",
+                     (json.dumps({FLOUR["id"]: "Flour|g"}),))
+    client = FakeClient()
+    b = HomeAssistantBridge(pantry, host="broker", client=client)
+    b.start()
+    b._on_connect(client, None, None, OK)
+    for t in ["running_low", "use_soon", "out_of", f"food_{FLOUR['id']}"]:
+        assert (f"homeassistant/sensor/mise/{t}/config", "", True) in client.published, t
+    assert (f"mise/food/{FLOUR['id']}", "", True) in client.published
+    assert not pantry.db.query("SELECT 1 FROM sync_state WHERE key = 'ha_foods'")
+    # No shopping list without the Mealie poller: that sensor is cleared too.
+    assert ("homeassistant/sensor/mise/shopping_list/config", "", True) in client.published
+    assert "shopping" not in client.last("mise/state")
+    # A per-food sensor Mise forgot about comes back from the broker as retained: cleared.
+    client.published.clear()
+    b.handle_message(f"homeassistant/sensor/mise/food_{EGGS['id']}/config", '{"name": "Egg stock"}')
+    assert client.published == [
+        (f"homeassistant/sensor/mise/food_{EGGS['id']}/config", "", True),
+        (f"mise/food/{EGGS['id']}", "", True),
+    ]
+    # Its own sensors and the empty echo of a clear are left alone.
+    client.published.clear()
+    b.handle_message("homeassistant/sensor/mise/low_or_out/config", '{"name": "Low or out"}')
+    b.handle_message(f"homeassistant/sensor/mise/food_{EGGS['id']}/config", "")
+    assert client.published == []
+    b.stop()
+
+
+def test_shopping_list(bridge):
+    s = bridge.client.last("mise/state")["shopping"]
+    assert s["count"] is None  # nothing read from Mealie yet: unknown, not zero
+    bridge.set_shopping_items([
+        {"id": "a", "shoppingListId": "L", "position": 1, "checked": False, "display": "2 cups milk",
+         "label": {"name": "Dairy"}},
+        {"id": "b", "shoppingListId": "L", "position": 0, "checked": False, "display": "",
+         "food": {"name": "Eggs"}},
+        {"id": "c", "shoppingListId": "L", "position": 2, "checked": True, "display": "Bread"},
+    ])
     bridge.publish_all()
-    assert bridge.client.last(f"homeassistant/sensor/mise/food_{EGGS['id']}/config") == ""
-    # And it isn't announced again on the next pass.
-    bridge.client.published.clear()
+    s = bridge.client.last("mise/state")["shopping"]
+    assert s["count"] == 2
+    assert s["attributes"]["names"] == ["Eggs", "2 cups milk"]
+    assert s["attributes"]["items"][1] == {"item": "2 cups milk", "list": "Groceries", "label": "Dairy"}
+
+
+def test_long_lists_fit_home_assistant(bridge):
+    bridge.set_shopping_items([{"id": str(n), "shoppingListId": "L", "position": n, "checked": False,
+                                "display": f"item number {n} " + "x" * 80} for n in range(500)])
     bridge.publish_all()
-    assert f"homeassistant/sensor/mise/food_{EGGS['id']}/config" not in bridge.client.topics()
+    s = bridge.client.last("mise/state")["shopping"]
+    assert s["count"] == 500
+    attrs = s["attributes"]
+    assert len(json.dumps(attrs)) <= 12_000 and attrs["more"] == 500 - len(attrs["items"]) > 0
+    assert attrs["names"][0].startswith("item number 0 ")
+
+
+def test_syncer_feeds_the_shopping_list(pantry, fake):
+    import httpx
+
+    from mise.mealie import MealieClient
+    from mise.sync import Syncer
+
+    fake.items = [{"id": "a", "shoppingListId": fake.lists[0]["id"], "checked": False, "display": "Milk"}]
+    seen = []
+    syncer = Syncer(pantry, MealieClient("http://mealie", "service", transport=httpx.MockTransport(fake.handler)))
+    syncer.on_shopping_items.append(seen.append)
+    syncer.run_once()
+    assert seen == [fake.items]
 
 
 def test_put_away_tray_count(bridge, pantry):
@@ -178,7 +258,10 @@ def test_put_away_tray_count(bridge, pantry):
     putaway.record_checked(pantry, item)
     bridge.publish_all()
     s = bridge.client.last("mise/state")
-    assert s["put_away"] == {"count": 1, "attributes": {"items": ["Flour"]}}
+    assert s["put_away"]["count"] == 1
+    assert s["put_away"]["attributes"]["names"] == ["Flour"]
+    assert s["put_away"]["attributes"]["items"][0]["food"] == "Flour"
+    assert s["put_away"]["attributes"]["items"][0]["amount"] == "2 lb bag"
 
 
 def test_home_assistant_restart_resends_discovery(bridge):

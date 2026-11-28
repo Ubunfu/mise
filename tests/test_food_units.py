@@ -221,12 +221,14 @@ def test_words():
     assert unit_phrase(2.5, "stick") == "2.5 sticks"
 
 
-def test_home_assistant_gets_the_count_unit(stock):
+def test_home_assistant_low_list_uses_the_count_unit(stock):
     from mise.homeassistant import HomeAssistantBridge
 
     butter(stock)
+    s = stock.settings(BUTTER["id"], "Butter")
+    s.min_amount = stock.amount_from_text(BUTTER["id"], "Butter", "6 sticks")
+    stock.save_settings(s, "Ryan")
     stock.add(BUTTER["id"], stock.amount_from_text(BUTTER["id"], "Butter", "1 box"), "Ryan")
     ha = HomeAssistantBridge(stock, host="mqtt", client=object(), food_names=lambda: {BUTTER["id"]: "Butter"})
-    _, foods = ha.snapshot()
-    assert foods[BUTTER["id"]]["quantity"] == 4 and foods[BUTTER["id"]]["base_unit"] == "sticks"
-    assert ha.food_discovery(BUTTER["id"], "Butter", "sticks")["unit_of_measurement"] == "sticks"
+    item = ha.snapshot()["low_or_out"]["attributes"]["items"][0]
+    assert item["have"] == "4 sticks" and item["low_below"] == "6 sticks"

@@ -39,6 +39,8 @@ class Syncer:
         self._thread: threading.Thread | None = None
         self.household_id: str | None = None
         self.last_error: str | None = None
+        self.on_shopping_items: list = []
+        """Called with every shopping list item read from Mealie, each pass (Home Assistant's Shopping list)."""
 
     # ---- state ------------------------------------------------------------
 
@@ -115,6 +117,11 @@ class Syncer:
 
     def _lists(self) -> int:
         items = self.mealie.shopping_items()
+        for listener in self.on_shopping_items:
+            try:
+                listener(items)
+            except Exception:
+                log.exception("a shopping list listener failed")
         first = self._get("lists_started") is None
         new = 0
         for item in items:

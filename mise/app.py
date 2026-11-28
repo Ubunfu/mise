@@ -217,8 +217,12 @@ def create_app(
             topic=settings.mqtt_topic,
             version=VERSION,
             food_names=food_names if settings.mealie_token else None,
+            shopping_lists=mealie.shopping_lists,
+            # The list comes from the Mealie poller, so only when it runs.
+            shopping_list=bool(start_sync),
             sync_now=syncer.poke,
         )
+        syncer.on_shopping_items.append(bridge.set_shopping_items)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):

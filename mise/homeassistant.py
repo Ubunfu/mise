@@ -4,11 +4,15 @@ Mise publishes its pantry to an MQTT broker (Mosquitto) using Home Assistant's
 MQTT discovery, so the entities appear in Home Assistant with no custom
 integration:
 
-- a "<food> stock" sensor for every counted food
-- To put away, Running low, Use soon and Out of: counts, with the foods as attributes
+- Low or out, To put away, Expiring soon and Shopping list: each a count, with the
+  items themselves as attributes (``names`` for a quick list, ``items`` with details)
 - Last change: what changed, who and when
 - an Activity event entity that fires on every change (for notifications)
 - buttons: Undo last change, Sync with Mealie
+
+Earlier versions published a stock sensor per food (and separate Running low, Use soon
+and Out of sensors). Mise removes those from Home Assistant when it connects, by
+clearing their retained discovery messages.
 
 Home Assistant can also send commands: publish an event id to ``<topic>/command/undo``
 to undo that change (used by the Undo action on a notification).
@@ -23,17 +27,19 @@ import time
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
-from .stock import EPS, StockError, StockService, count_label
+from .stock import EPS, StockError, StockService
 
 log = logging.getLogger("mise.homeassistant")
 
-USE_SOON_DAYS = 3
+EXPIRING_DAYS = 3
 EVENT_TYPES = ["cooked", "bought", "add", "use", "set", "have", "undo"]
 HA_USER = "Home Assistant"
 REFRESH_SECONDS = 15 * 60  # re-check use-by dates and names even when nothing changes
 EVENT_MAX_AGE_SECONDS = 10 * 60
-HA_UNIT = {"g": "g", "ml": "mL", "piece": None}
-HA_DEVICE_CLASS = {"g": "weight", "ml": "volume_storage", "piece": None}
+# Home Assistant won't record attributes over 16 KiB (and warns about it); stay well under.
+ATTRIBUTES_MAX_BYTES = 12_000
+# Sensors earlier versions published, removed on connect.
+RETIRED_SENSORS = ["running_low", "use_soon", "out_of"]
 
 
 def _age_seconds(ts: str) -> float:
@@ -42,6 +48,22 @@ def _age_seconds(ts: str) -> float:
     except (ValueError, AttributeError):
         return 0
     return (datetime.now(timezone.utc) - then).total_seconds()
+
+
+def _summary(rows: list[dict], name_key: str, **extra) -> dict:
+    """A count and its items, as one sensor's state and attributes.
+
+    ``names`` is the plain list (easy in a card or notification), ``items`` has the details.
+    A very long list is cut to fit Home Assistant's attribute size limit; ``more`` says how
+    many were left out, and the count is still the full count.
+    """
+    names = [r[name_key] for r in rows]
+    attrs = {"names": names, "items": rows, **extra, "more": 0}
+    keep = len(rows)
+    while keep and len(json.dumps(attrs)) > ATTRIBUTES_MAX_BYTES:
+        keep = max(0, min(keep - 1, keep * ATTRIBUTES_MAX_BYTES // len(json.dumps(attrs))))
+        attrs.update(names=names[:keep], items=rows[:keep], more=len(rows) - keep)
+    return {"count": len(rows), "attributes": attrs}
 
 
 class HomeAssistantBridge:
@@ -58,6 +80,8 @@ class HomeAssistantBridge:
         topic: str = "mise",
         version: str = "",
         food_names: Callable[[], dict[str, str]] | None = None,
+        shopping_lists: Callable[[], list[dict]] | None = None,
+        shopping_list: bool = False,
         sync_now: Callable[[], None] | None = None,
         client: Any = None,
     ):
@@ -68,6 +92,11 @@ class HomeAssistantBridge:
         self.topic = topic.strip("/")
         self.version = version
         self.food_names = food_names or (lambda: {})
+        self.shopping_lists = shopping_lists or (lambda: [])
+        self.shopping_list = shopping_list
+        """Show the Mealie shopping list (needs the Mealie poller, which feeds set_shopping_items)."""
+        self._shopping: list[dict] | None = None
+        self._list_names: dict[str, str] = {}
         self.sync_now = sync_now or (lambda: None)
         self.client = client
         self.connected = False
@@ -94,6 +123,7 @@ class HomeAssistantBridge:
         return f"{self.topic}/event"
 
     def food_topic(self, food_id: str) -> str:
+        """Where earlier versions published each food's stock; only cleared now."""
         return f"{self.topic}/food/{food_id}"
 
     def command_topic(self, name: str) -> str:
@@ -166,6 +196,8 @@ class HomeAssistantBridge:
         log.info("Home Assistant: connected to MQTT broker")
         client.subscribe(self.command_topic("#"), qos=1)
         client.subscribe(f"{self.prefix}/status", qos=1)  # Home Assistant restarted: send discovery again
+        # Retained configs of per-food sensors from earlier versions come back here, to be cleared.
+        client.subscribe(self._config_topic("sensor", "+"), qos=1)
         self.publish_discovery()
         client.publish(self.availability_topic, "online", qos=1, retain=True)
         self.publish_all()
@@ -189,6 +221,11 @@ class HomeAssistantBridge:
                 self.publish_discovery()
                 self.client.publish(self.availability_topic, "online", qos=1, retain=True)
                 self.publish_all()
+            return
+        if topic.startswith(f"{self.prefix}/sensor/{self.topic}/") and topic.endswith("/config"):
+            object_id = topic.split("/")[-2]
+            if payload and object_id.startswith("food_"):
+                self.remove_food_sensor(object_id.removeprefix("food_"))
             return
         name = topic.removeprefix(self.command_topic(""))
         if name == "undo_last":
@@ -256,10 +293,11 @@ class HomeAssistantBridge:
             )
             out[self._config_topic("sensor", object_id)] = c
 
+        summary("low_or_out", "Low or out", "mdi:alert-circle-outline", "low_or_out")
         summary("to_put_away", "To put away", "mdi:basket-unfill", "put_away")
-        summary("running_low", "Running low", "mdi:alert-circle-outline", "low")
-        summary("use_soon", "Use soon", "mdi:clock-alert-outline", "use_soon")
-        summary("out_of", "Out of", "mdi:cart-outline", "out")
+        summary("expiring_soon", "Expiring soon", "mdi:clock-alert-outline", "expiring")
+        if self.shopping_list:
+            summary("shopping_list", "Shopping list", "mdi:cart-outline", "shopping")
 
         last = self._base("last_change", "Last change", "mdi:history")
         last.update(
@@ -283,25 +321,6 @@ class HomeAssistantBridge:
         out[self._config_topic("button", "sync")] = b
         return out
 
-    def food_discovery(self, food_id: str, name: str, base_unit: str) -> dict:
-        """``base_unit`` is g, ml or piece, or a food's own count unit ("sticks") shown as is."""
-        c = self._base(f"food_{food_id}", f"{name} stock", "mdi:food-variant")
-        c.update(
-            state_topic=self.food_topic(food_id),
-            value_template="{{ value_json.quantity }}",
-            json_attributes_topic=self.food_topic(food_id),
-            json_attributes_template="{{ {'display': value_json.display, 'package': value_json.package, 'running_low': value_json.running_low, 'use_by': value_json.use_by} | tojson }}",
-            state_class="measurement",
-            suggested_display_precision=0,
-        )
-        if base_unit not in HA_UNIT:
-            c["unit_of_measurement"] = base_unit
-            c["suggested_display_precision"] = 1
-        elif HA_UNIT[base_unit]:
-            c["unit_of_measurement"] = HA_UNIT[base_unit]
-            c["device_class"] = HA_DEVICE_CLASS[base_unit]
-        return c
-
     def names(self) -> dict[str, str]:
         if time.time() - self._names_at > REFRESH_SECONDS or not self._names:
             try:
@@ -311,55 +330,60 @@ class HomeAssistantBridge:
             self._names_at = time.time()
         return self._names
 
-    def snapshot(self, today: date | None = None) -> tuple[dict, dict[str, dict]]:
-        """(the summary state, each counted food's state) as Home Assistant will see them."""
+    def set_shopping_items(self, items: list[dict]) -> None:
+        """The household's shopping list items, as the Mealie poller just read them."""
+        unchecked = [i for i in items if not i.get("checked")]
+        if unchecked != self._shopping:
+            self._shopping = unchecked
+            self.changed()
+
+    def list_names(self, list_ids: set[str]) -> dict[str, str]:
+        if list_ids - set(self._list_names):
+            try:
+                self._list_names = {str(x["id"]): x.get("name") or "" for x in self.shopping_lists()}
+            except Exception as e:
+                log.info("Home Assistant: couldn't read shopping list names from Mealie: %s", e)
+        return self._list_names
+
+    def snapshot(self, today: date | None = None) -> dict:
+        """The summary state, as Home Assistant will see it."""
         from . import putaway
 
         today = today or date.today()
-        soon = (today + timedelta(days=USE_SOON_DAYS)).isoformat()
         names = self.names()
-        low, out_of, use_soon, foods = [], [], [], {}
+        low_or_out, expiring = [], []
         for food_id in self.stock.known_food_ids():
             s = self.stock.settings(food_id, names.get(food_id, ""))
             if s.tracking == "staple":
-                continue
+                continue  # staples never show as low or out, same as the pantry
             fs = self.stock.food_stock(food_id, s.food_name or names.get(food_id, ""))
             name = fs.food_name or names.get(food_id) or "Unknown food"
             dated = sorted(
                 r["use_by"][:10] for r in fs.items if r.get("use_by") and (r["quantity"] is None or r["quantity"] > EPS)
             )
-            if dated and dated[0] <= soon:
-                use_soon.append({"food": name, "use_by": dated[0]})
+            if dated:
+                days = (date.fromisoformat(dated[0]) - today).days
+                if days <= EXPIRING_DAYS:
+                    expiring.append({"food": name, "use_by": dated[0], "days_left": days, "have": fs.display})
+            # Same rule as the pantry's Low / Out section.
             if not fs.have:
-                out_of.append(name)
-            if s.tracking == "quantity":
-                qty = fs.quantity or 0
-                is_low = bool(s.min_amount) and qty < s.min_amount - EPS
-                if is_low and fs.have:
-                    low.append({"food": name, "have": fs.display, "low_below": s.fmt(s.min_amount)})
-                foods[food_id] = {
-                    "name": name,
-                    # Counted in its own unit (sticks, cups): Home Assistant gets that, not millilitres.
-                    "base_unit": count_label(s) if s.count_unit else s.base_unit,
-                    "quantity": round(qty / s.conversions.count_value, 2) if s.count_unit else round(qty, 2),
-                    "display": fs.display,
-                    "package": s.package_label or "",
-                    "running_low": is_low or not fs.have,
-                    "use_by": dated[0] if dated else None,
-                }
-        tray = putaway.pending(self.stock)
+                low_or_out.append({"food": name, "status": "out", "have": fs.display})
+            elif s.tracking == "quantity" and s.min_amount and (fs.quantity or 0) < s.min_amount - EPS:
+                low_or_out.append({"food": name, "status": "low", "have": fs.display, "low_below": s.fmt(s.min_amount)})
+        low_or_out.sort(key=lambda x: (x["status"] != "out", x["food"].lower()))
+        expiring.sort(key=lambda x: (x["use_by"], x["food"].lower()))
+
+        tray = [
+            {"food": i["food_name"] or i["display"], "amount": i["suggested_text"] or "", "from_list": i["display"]}
+            for i in putaway.pending(self.stock)
+        ]
         last = next(iter(self.stock.activity(limit=1)), None)
         state = {
-            "put_away": {
-                "count": len(tray),
-                "attributes": {"items": [i["food_name"] or i["display"] for i in tray]},
-            },
-            "low": {"count": len(low), "attributes": {"foods": [x["food"] for x in low], "details": low}},
-            "use_soon": {
-                "count": len(use_soon),
-                "attributes": {"foods": [x["food"] for x in use_soon], "details": sorted(use_soon, key=lambda x: x["use_by"])},
-            },
-            "out": {"count": len(out_of), "attributes": {"foods": sorted(out_of, key=str.lower)}},
+            "low_or_out": _summary(low_or_out, "food", out=sum(x["status"] == "out" for x in low_or_out),
+                                   low=sum(x["status"] == "low" for x in low_or_out)),
+            "put_away": _summary(tray, "food"),
+            "expiring": _summary(expiring, "food", within_days=EXPIRING_DAYS,
+                                 expired=sum(x["days_left"] < 0 for x in expiring)),
             "last_change": {
                 "summary": last["summary"] if last else "",
                 "user": last["user"] if last else "",
@@ -369,41 +393,56 @@ class HomeAssistantBridge:
                 "can_undo": bool(last and last["can_undo"]),
             },
         }
-        return state, foods
+        if self.shopping_list:
+            state["shopping"] = self._shopping_summary()
+        return state
+
+    def _shopping_summary(self) -> dict:
+        if self._shopping is None:
+            return {"count": None, "attributes": {"names": [], "items": []}}  # not read from Mealie yet
+        lists = self.list_names({str(i.get("shoppingListId") or "") for i in self._shopping})
+        rows = []
+        for i in sorted(self._shopping, key=lambda i: (str(i.get("shoppingListId") or ""), i.get("position") or 0)):
+            food = i.get("food") or {}
+            label = i.get("label") or food.get("label") or {}
+            text = (i.get("display") or food.get("name") or i.get("note") or "").strip()
+            rows.append({
+                "item": text,
+                "list": lists.get(str(i.get("shoppingListId") or ""), ""),
+                "label": label.get("name") or "",
+            })
+        return _summary(rows, "item")
 
     # ---- publishing -----------------------------------------------------------
 
     def publish_discovery(self) -> None:
         for topic, config in self.discovery().items():
             self.client.publish(topic, json.dumps(config), qos=1, retain=True)
+        self.remove_retired()
+
+    def remove_retired(self) -> None:
+        """Clear sensors earlier versions published, so they don't linger in Home Assistant."""
+        retired = list(RETIRED_SENSORS) + ([] if self.shopping_list else ["shopping_list"])
+        for object_id in retired:
+            self.client.publish(self._config_topic("sensor", object_id), "", qos=1, retain=True)
+        # Per-food sensors Mise remembers announcing; any others are cleared as the broker replays them.
+        rows = self.stock.db.query("SELECT value FROM sync_state WHERE key = 'ha_foods'")
+        for food_id in json.loads(rows[0]["value"]) if rows else {}:
+            self.remove_food_sensor(food_id)
+        if rows:
+            # Written straight to the connection: going through tx() would wake this bridge again.
+            with self.stock.db.lock:
+                self.stock.db.conn.execute("DELETE FROM sync_state WHERE key = 'ha_foods'")
+
+    def remove_food_sensor(self, food_id: str) -> None:
+        self.client.publish(self._config_topic("sensor", f"food_{food_id}"), "", qos=1, retain=True)
+        self.client.publish(self.food_topic(food_id), "", qos=1, retain=True)
 
     def publish_all(self) -> None:
         with self._lock:
-            state, foods = self.snapshot()
+            state = self.snapshot()
             self.client.publish(self.state_topic, json.dumps(state), qos=1, retain=True)
-            self._publish_foods(foods)
             self._publish_events()
-
-    def _publish_foods(self, foods: dict[str, dict]) -> None:
-        rows = self.stock.db.query("SELECT value FROM sync_state WHERE key = 'ha_foods'")
-        before: dict[str, str] = json.loads(rows[0]["value"]) if rows else {}
-        now: dict[str, str] = {}
-        for food_id, f in foods.items():
-            signature = f"{f['name']}|{f['base_unit']}"
-            if before.get(food_id) != signature:
-                cfg = self.food_discovery(food_id, f["name"], f["base_unit"])
-                self.client.publish(self._config_topic("sensor", f"food_{food_id}"), json.dumps(cfg), qos=1, retain=True)
-            now[food_id] = signature
-            self.client.publish(self.food_topic(food_id), json.dumps(f), qos=1, retain=True)
-        for food_id in set(before) - set(now):  # no longer counted: remove its sensor
-            self.client.publish(self._config_topic("sensor", f"food_{food_id}"), "", qos=1, retain=True)
-            self.client.publish(self.food_topic(food_id), "", qos=1, retain=True)
-        if now != before:
-            # Written straight to the connection: going through tx() would wake this bridge again.
-            with self.stock.db.lock:
-                self.stock.db.conn.execute(
-                    "INSERT OR REPLACE INTO sync_state (key, value) VALUES ('ha_foods', ?)", (json.dumps(now),)
-                )
 
     def _max_event_id(self) -> int:
         rows = self.stock.db.query("SELECT MAX(id) AS m FROM event")
