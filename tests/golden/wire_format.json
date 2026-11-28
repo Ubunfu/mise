@@ -1,0 +1,272 @@
+[
+ {
+  "label": "health",
+  "request": "GET /api/health",
+  "status": 200,
+  "body": "{\"ok\":true}"
+ },
+ {
+  "label": "me",
+  "request": "GET /api/me",
+  "status": 200,
+  "body": "{\"id\":\"u1\",\"name\":\"Ryan\",\"household_slug\":\"home\"}"
+ },
+ {
+  "label": "pantry empty",
+  "request": "GET /api/pantry",
+  "status": 200,
+  "body": "{\"foods\":[],\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "pantry all",
+  "request": "GET /api/pantry?all_foods=true",
+  "status": 200,
+  "body": "{\"foods\":[{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"tracking\":\"presence\",\"base_unit\":\"ml\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":\"stick\",\"count_value\":118.29399999999998,\"stepper\":false,\"source\":\"mealie\",\"package_label\":\"box\",\"package_amount\":473.17599999999993,\"food_type\":\"Dairy & eggs\",\"food_type_picked\":false,\"status\":\"out\"},{\"food_id\":\"<id5>\",\"food_name\":\"Cumin\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":true,\"items\":[],\"display\":\"have\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false,\"source\":\"mealie\",\"package_label\":null,\"package_amount\":null,\"food_type\":\"Spices & seasonings\",\"food_type_picked\":false,\"status\":\"ok\"},{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":false,\"source\":\"mealie\",\"package_label\":\"dozen\",\"package_amount\":12.0,\"food_type\":\"Dairy & eggs\",\"food_type_picked\":false,\"status\":\"out\"},{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"presence\",\"base_unit\":\"ml\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":\"cup\",\"count_value\":236.588,\"stepper\":false,\"source\":\"mealie\",\"package_label\":\"5 lb bag\",\"package_amount\":4471.434337333334,\"food_type\":\"Baking\",\"food_type_picked\":false,\"status\":\"out\"},{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false,\"source\":\"mealie\",\"package_label\":null,\"package_amount\":null,\"food_type\":\"Spices & seasonings\",\"food_type_picked\":false,\"status\":\"out\"},{\"food_id\":\"<id6>\",\"food_name\":\"Tomatoes\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":\"tomato\",\"count_value\":1.0,\"stepper\":false,\"source\":\"mealie\",\"package_label\":\"each\",\"package_amount\":1.0,\"food_type\":\"Produce\",\"food_type_picked\":false,\"status\":\"out\"}],\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "food-types",
+  "request": "GET /api/food-types",
+  "status": 200,
+  "body": "{\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "flour settings",
+  "request": "PUT /api/foods/<id1>/settings",
+  "status": 200,
+  "body": "{\"settings\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[{\"name\":\"2 lb bag\",\"amount\":2.0,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null,\"converts\":true,\"relation\":\"1 2 lb bag = 907 g\"}],\"count_unit\":null,\"min_amount\":453.592,\"saved\":true,\"effective_grams_per_cup\":120,\"effective_grams_per_piece\":null,\"package_amount\":907.184,\"package_label\":\"2 lb bag\",\"package_text\":\"907 g\",\"min_text\":\"454 g\",\"count_label\":\"grams\",\"starter\":{\"count_unit\":\"cup\",\"units\":[{\"name\":\"5 lb bag\",\"amount\":5,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null},{\"name\":\"2 lb bag\",\"amount\":2,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":false,\"plural\":null}],\"summary\":\"bought as 5 lb bag or 2 lb bag, counted in cups\"},\"uses_starter\":false},\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":0,\"have\":false,\"items\":[],\"display\":\"0 g\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false}}"
+ },
+ {
+  "label": "butter starter",
+  "request": "POST /api/foods/<id2>/starter",
+  "status": 200,
+  "body": "{\"settings\":{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"tracking\":\"quantity\",\"base_unit\":\"ml\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[{\"name\":\"box\",\"amount\":4.0,\"of\":\"stick\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null,\"converts\":true,\"relation\":\"1 box = 4 sticks\"},{\"name\":\"stick\",\"amount\":0.5,\"of\":\"cup\",\"buy\":false,\"recipe\":true,\"default_buy\":false,\"plural\":null,\"converts\":true,\"relation\":null}],\"count_unit\":\"stick\",\"min_amount\":null,\"saved\":true,\"effective_grams_per_cup\":227,\"effective_grams_per_piece\":113,\"package_amount\":473.17599999999993,\"package_label\":\"box\",\"package_text\":\"4 sticks\",\"min_text\":\"\",\"count_label\":\"sticks\",\"starter\":{\"count_unit\":\"stick\",\"units\":[{\"name\":\"box\",\"amount\":4,\"of\":\"stick\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null},{\"name\":\"stick\",\"amount\":0.5,\"of\":\"cup\",\"buy\":false,\"recipe\":true,\"default_buy\":false,\"plural\":null}],\"summary\":\"bought by the box, counted in sticks\"},\"uses_starter\":true},\"stock\":{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"tracking\":\"quantity\",\"base_unit\":\"ml\",\"quantity\":0,\"have\":false,\"items\":[],\"display\":\"0 sticks\",\"count_unit\":\"stick\",\"count_value\":118.29399999999998,\"stepper\":true}}"
+ },
+ {
+  "label": "eggs settings",
+  "request": "PUT /api/foods/<id3>/settings",
+  "status": 200,
+  "body": "{\"settings\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[{\"name\":\"dozen\",\"amount\":12.0,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null,\"converts\":true,\"relation\":\"1 dozen = 12 eggs\"},{\"name\":\"egg\",\"amount\":null,\"of\":null,\"buy\":false,\"recipe\":false,\"default_buy\":false,\"plural\":null,\"converts\":true,\"relation\":null}],\"count_unit\":\"egg\",\"min_amount\":null,\"saved\":true,\"effective_grams_per_cup\":null,\"effective_grams_per_piece\":50,\"package_amount\":12.0,\"package_label\":\"dozen\",\"package_text\":\"12 eggs\",\"min_text\":\"\",\"count_label\":\"eggs\",\"starter\":{\"count_unit\":\"egg\",\"units\":[{\"name\":\"dozen\",\"amount\":12,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null},{\"name\":\"18-pack\",\"amount\":18,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":false,\"plural\":null}],\"summary\":\"bought by the dozen or 18-pack, counted in eggs\"},\"uses_starter\":false},\"stock\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":0,\"have\":false,\"items\":[],\"display\":\"0 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true}}"
+ },
+ {
+  "label": "salt staple",
+  "request": "PUT /api/foods/<id4>/settings",
+  "status": 200,
+  "body": "{\"settings\":{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"tracking\":\"staple\",\"base_unit\":\"piece\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[],\"count_unit\":null,\"min_amount\":null,\"saved\":true,\"effective_grams_per_cup\":288,\"effective_grams_per_piece\":null,\"package_amount\":null,\"package_label\":null,\"package_text\":\"\",\"min_text\":\"\",\"count_label\":\"pieces\",\"starter\":null,\"uses_starter\":false},\"stock\":{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"tracking\":\"staple\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":true,\"items\":[],\"display\":\"always have\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false}}"
+ },
+ {
+  "label": "add flour",
+  "request": "POST /api/foods/<id1>/add",
+  "status": 200,
+  "body": "{\"event\":{\"id\":5,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"add\",\"summary\":\"Added 907 g Flour\",\"changes\":[{\"row_id\":1,\"before\":null,\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":907.184,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"907 g\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false}}"
+ },
+ {
+  "label": "add eggs",
+  "request": "POST /api/foods/<id3>/add",
+  "status": 200,
+  "body": "{\"event\":{\"id\":6,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"add\",\"summary\":\"Added 12 eggs Egg\",\"changes\":[{\"row_id\":2,\"before\":null,\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":12.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":12.0,\"have\":true,\"items\":[{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":12.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"12 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true}}"
+ },
+ {
+  "label": "add butter",
+  "request": "POST /api/foods/<id2>/add",
+  "status": 200,
+  "body": "{\"event\":{\"id\":7,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"add\",\"summary\":\"Added 0.02 sticks Butter\",\"changes\":[{\"row_id\":3,\"before\":null,\"after\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"tracking\":\"quantity\",\"base_unit\":\"ml\",\"quantity\":2.0,\"have\":true,\"items\":[{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"0.02 sticks\",\"count_unit\":\"stick\",\"count_value\":118.29399999999998,\"stepper\":true}}"
+ },
+ {
+  "label": "use eggs",
+  "request": "POST /api/foods/<id3>/use",
+  "status": 200,
+  "body": "{\"event\":{\"id\":8,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"use\",\"summary\":\"Used 2 eggs Egg\",\"changes\":[{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":12.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":10.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":10.0,\"have\":true,\"items\":[{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":10.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"10 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true}}"
+ },
+ {
+  "label": "set eggs",
+  "request": "POST /api/foods/<id3>/set",
+  "status": 200,
+  "body": "{\"event\":{\"id\":9,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"set\",\"summary\":\"Counted Egg: 11 eggs\",\"changes\":[{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":10.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":11.0,\"have\":true,\"items\":[{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"11 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true}}"
+ },
+ {
+  "label": "add cumin",
+  "request": "POST /api/foods/<id5>/add",
+  "status": 200,
+  "body": "{\"event\":{\"id\":10,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"add\",\"summary\":\"Marked Cumin as on hand\",\"changes\":[{\"row_id\":4,\"before\":null,\"after\":{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id5>\",\"food_name\":\"Cumin\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":true,\"items\":[{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"have\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false}}"
+ },
+ {
+  "label": "food flour",
+  "request": "GET /api/foods/<id1>",
+  "status": 200,
+  "body": "{\"in_pantry\":true,\"barcodes\":0,\"food_type\":\"Baking\",\"food_type_picked\":false,\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"],\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":907.184,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"907 g\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false},\"settings\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[{\"name\":\"2 lb bag\",\"amount\":2.0,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null,\"converts\":true,\"relation\":\"1 2 lb bag = 907 g\"}],\"count_unit\":null,\"min_amount\":453.592,\"saved\":true,\"effective_grams_per_cup\":120,\"effective_grams_per_piece\":null,\"package_amount\":907.184,\"package_label\":\"2 lb bag\",\"package_text\":\"907 g\",\"min_text\":\"454 g\",\"count_label\":\"grams\",\"starter\":{\"count_unit\":\"cup\",\"units\":[{\"name\":\"5 lb bag\",\"amount\":5,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null},{\"name\":\"2 lb bag\",\"amount\":2,\"of\":\"lb\",\"buy\":true,\"recipe\":false,\"default_buy\":false,\"plural\":null}],\"summary\":\"bought as 5 lb bag or 2 lb bag, counted in cups\"},\"uses_starter\":false},\"recipe_units\":[],\"unit_choices\":[\"tsp\",\"tbsp\",\"cup\",\"fl oz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"piece\"]}"
+ },
+ {
+  "label": "food eggs",
+  "request": "GET /api/foods/<id3>",
+  "status": 200,
+  "body": "{\"in_pantry\":true,\"barcodes\":0,\"food_type\":\"Dairy & eggs\",\"food_type_picked\":false,\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"],\"stock\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":11.0,\"have\":true,\"items\":[{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"11 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true},\"settings\":{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"grams_per_cup\":null,\"grams_per_piece\":null,\"units\":[{\"name\":\"dozen\",\"amount\":12.0,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null,\"converts\":true,\"relation\":\"1 dozen = 12 eggs\"},{\"name\":\"egg\",\"amount\":null,\"of\":null,\"buy\":false,\"recipe\":false,\"default_buy\":false,\"plural\":null,\"converts\":true,\"relation\":null}],\"count_unit\":\"egg\",\"min_amount\":null,\"saved\":true,\"effective_grams_per_cup\":null,\"effective_grams_per_piece\":50,\"package_amount\":12.0,\"package_label\":\"dozen\",\"package_text\":\"12 eggs\",\"min_text\":\"\",\"count_label\":\"eggs\",\"starter\":{\"count_unit\":\"egg\",\"units\":[{\"name\":\"dozen\",\"amount\":12,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":true,\"plural\":null},{\"name\":\"18-pack\",\"amount\":18,\"of\":\"egg\",\"buy\":true,\"recipe\":false,\"default_buy\":false,\"plural\":null}],\"summary\":\"bought by the dozen or 18-pack, counted in eggs\"},\"uses_starter\":false},\"recipe_units\":[],\"unit_choices\":[\"tsp\",\"tbsp\",\"cup\",\"fl oz\",\"pint\",\"quart\",\"gallon\",\"ml\",\"l\",\"oz\",\"lb\",\"g\",\"kg\",\"piece\"]}"
+ },
+ {
+  "label": "set type",
+  "request": "PUT /api/foods/<id1>/type",
+  "status": 200,
+  "body": "{\"food_type\":\"Baking\",\"food_type_picked\":true,\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "pantry stocked",
+  "request": "GET /api/pantry",
+  "status": 200,
+  "body": "{\"foods\":[{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"tracking\":\"quantity\",\"base_unit\":\"ml\",\"quantity\":2.0,\"have\":true,\"items\":[{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"0.02 sticks\",\"count_unit\":\"stick\",\"count_value\":118.29399999999998,\"stepper\":true,\"source\":\"mise\",\"package_label\":\"box\",\"package_amount\":473.17599999999993,\"food_type\":\"Dairy & eggs\",\"food_type_picked\":false,\"status\":\"ok\"},{\"food_id\":\"<id5>\",\"food_name\":\"Cumin\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":true,\"items\":[{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"have\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false,\"source\":\"mise\",\"package_label\":null,\"package_amount\":null,\"food_type\":\"Spices & seasonings\",\"food_type_picked\":false,\"status\":\"ok\"},{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"quantity\":11.0,\"have\":true,\"items\":[{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"11 eggs\",\"count_unit\":\"egg\",\"count_value\":1.0,\"stepper\":true,\"source\":\"mise\",\"package_label\":\"dozen\",\"package_amount\":12.0,\"food_type\":\"Dairy & eggs\",\"food_type_picked\":false,\"status\":\"ok\"},{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":907.184,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"907 g\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false,\"source\":\"mise\",\"package_label\":\"2 lb bag\",\"package_amount\":907.184,\"food_type\":\"Baking\",\"food_type_picked\":true,\"status\":\"ok\"},{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"tracking\":\"staple\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":true,\"items\":[],\"display\":\"always have\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false,\"source\":\"mise\",\"package_label\":null,\"package_amount\":null,\"food_type\":\"Spices & seasonings\",\"food_type_picked\":false,\"status\":\"ok\"}],\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "pantry search",
+  "request": "GET /api/pantry?q=tom",
+  "status": 200,
+  "body": "{\"foods\":[{\"food_id\":\"<id6>\",\"food_name\":\"Tomatoes\",\"tracking\":\"presence\",\"base_unit\":\"piece\",\"quantity\":null,\"have\":false,\"items\":[],\"display\":\"out\",\"count_unit\":\"tomato\",\"count_value\":1.0,\"stepper\":false,\"source\":\"mealie\",\"package_label\":\"each\",\"package_amount\":1.0,\"food_type\":\"Produce\",\"food_type_picked\":false,\"status\":\"out\"}],\"types\":[\"Baking\",\"Grains & pasta\",\"Canned & jarred\",\"Oils, sauces & condiments\",\"Spices & seasonings\",\"Dairy & eggs\",\"Meat & fish\",\"Produce\",\"Bread\",\"Breakfast\",\"Snacks\",\"Frozen\",\"Drinks\",\"Other\"]}"
+ },
+ {
+  "label": "recipes",
+  "request": "GET /api/recipes",
+  "status": 200,
+  "body": "{\"recipes\":[{\"id\":\"<id7>\",\"slug\":\"test-bread\",\"name\":\"Test bread\",\"image\":null}]}"
+ },
+ {
+  "label": "check",
+  "request": "GET /api/recipes/test-bread/check",
+  "status": 200,
+  "body": "{\"recipe_id\":\"<id7>\",\"slug\":\"test-bread\",\"name\":\"Test bread\",\"servings\":4.0,\"recipe_servings\":4.0,\"scale\":1.0,\"ready\":false,\"counts\":{\"missing\":1,\"short\":1,\"enough\":3,\"staple\":1,\"cant_check\":1},\"lines\":[{\"food_id\":\"<id6>\",\"food_name\":\"Tomatoes\",\"status\":\"missing\",\"tracking\":\"presence\",\"reason\":\"\",\"need_text\":\"1 can\",\"have_text\":\"out\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":1.0,\"unit\":{\"id\":\"<id8>\",\"name\":\"can\"},\"ingredients\":[\"1 Tomatoes\"],\"source\":\"mealie\"},{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"status\":\"short\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"4 tbsp\",\"have_text\":\"0.14 tbsp\",\"short_text\":\"3.86 tbsp\",\"need_base\":59.1472,\"have_base\":2.0,\"short_base\":57.1472,\"quantity\":4.0,\"unit\":{\"id\":\"<id9>\",\"name\":\"tablespoon\",\"abbreviation\":\"tbsp\"},\"ingredients\":[\"2 Butter\",\"2 tbsp butter, for the pan\"],\"source\":\"mise\"},{\"food_id\":\"<id5>\",\"food_name\":\"Cumin\",\"status\":\"enough\",\"tracking\":\"presence\",\"reason\":\"\",\"need_text\":\"1\",\"have_text\":\"have\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":1.0,\"unit\":null,\"ingredients\":[\"1 Cumin\"],\"source\":\"mise\"},{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"status\":\"enough\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"2 eggs\",\"have_text\":\"11 eggs\",\"short_text\":\"\",\"need_base\":2.0,\"have_base\":11.0,\"short_base\":0.0,\"quantity\":2.0,\"unit\":null,\"ingredients\":[\"2 Egg\"],\"source\":\"mise\"},{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"status\":\"enough\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"3 c\",\"have_text\":\"7.56 c\",\"short_text\":\"\",\"need_base\":359.99999999999994,\"have_base\":907.184,\"short_base\":0.0,\"quantity\":3.0,\"unit\":{\"id\":\"<id10>\",\"name\":\"cup\",\"pluralName\":\"cups\",\"abbreviation\":\"c\"},\"ingredients\":[\"3 Flour\"],\"source\":\"mise\"},{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"status\":\"staple\",\"tracking\":\"staple\",\"reason\":\"\",\"need_text\":\"\",\"have_text\":\"always have\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":0,\"unit\":null,\"ingredients\":[\"1 Salt\"],\"source\":\"mise\"},{\"food_id\":null,\"food_name\":\"a pinch of love\",\"status\":\"cant_check\",\"tracking\":null,\"reason\":\"not linked to a Mealie food; run the ingredient parser\",\"need_text\":\"\",\"have_text\":\"\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":0,\"unit\":null,\"ingredients\":[\"a pinch of love\"],\"source\":\"mise\"}]}"
+ },
+ {
+  "label": "check scaled",
+  "request": "GET /api/recipes/test-bread/check?servings=8",
+  "status": 200,
+  "body": "{\"recipe_id\":\"<id7>\",\"slug\":\"test-bread\",\"name\":\"Test bread\",\"servings\":8.0,\"recipe_servings\":4.0,\"scale\":2.0,\"ready\":false,\"counts\":{\"missing\":1,\"short\":1,\"enough\":3,\"staple\":1,\"cant_check\":1},\"lines\":[{\"food_id\":\"<id6>\",\"food_name\":\"Tomatoes\",\"status\":\"missing\",\"tracking\":\"presence\",\"reason\":\"\",\"need_text\":\"2 can\",\"have_text\":\"out\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":2.0,\"unit\":{\"id\":\"<id8>\",\"name\":\"can\"},\"ingredients\":[\"1 Tomatoes\"],\"source\":\"mealie\"},{\"food_id\":\"<id2>\",\"food_name\":\"Butter\",\"status\":\"short\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"8 tbsp\",\"have_text\":\"0.14 tbsp\",\"short_text\":\"7.86 tbsp\",\"need_base\":118.2944,\"have_base\":2.0,\"short_base\":116.2944,\"quantity\":8.0,\"unit\":{\"id\":\"<id9>\",\"name\":\"tablespoon\",\"abbreviation\":\"tbsp\"},\"ingredients\":[\"2 Butter\",\"2 tbsp butter, for the pan\"],\"source\":\"mise\"},{\"food_id\":\"<id5>\",\"food_name\":\"Cumin\",\"status\":\"enough\",\"tracking\":\"presence\",\"reason\":\"\",\"need_text\":\"2\",\"have_text\":\"have\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":2.0,\"unit\":null,\"ingredients\":[\"1 Cumin\"],\"source\":\"mise\"},{\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"status\":\"enough\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"4 eggs\",\"have_text\":\"11 eggs\",\"short_text\":\"\",\"need_base\":4.0,\"have_base\":11.0,\"short_base\":0.0,\"quantity\":4.0,\"unit\":null,\"ingredients\":[\"2 Egg\"],\"source\":\"mise\"},{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"status\":\"enough\",\"tracking\":\"quantity\",\"reason\":\"\",\"need_text\":\"6 c\",\"have_text\":\"7.56 c\",\"short_text\":\"\",\"need_base\":719.9999999999999,\"have_base\":907.184,\"short_base\":0.0,\"quantity\":6.0,\"unit\":{\"id\":\"<id10>\",\"name\":\"cup\",\"pluralName\":\"cups\",\"abbreviation\":\"c\"},\"ingredients\":[\"3 Flour\"],\"source\":\"mise\"},{\"food_id\":\"<id4>\",\"food_name\":\"Salt\",\"status\":\"staple\",\"tracking\":\"staple\",\"reason\":\"\",\"need_text\":\"\",\"have_text\":\"always have\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":0,\"unit\":null,\"ingredients\":[\"1 Salt\"],\"source\":\"mise\"},{\"food_id\":null,\"food_name\":\"a pinch of love\",\"status\":\"cant_check\",\"tracking\":null,\"reason\":\"not linked to a Mealie food; run the ingredient parser\",\"need_text\":\"\",\"have_text\":\"\",\"short_text\":\"\",\"need_base\":null,\"have_base\":null,\"short_base\":null,\"quantity\":0,\"unit\":null,\"ingredients\":[\"a pinch of love\"],\"source\":\"mise\"}]}"
+ },
+ {
+  "label": "shopping lists",
+  "request": "GET /api/shopping-lists",
+  "status": 200,
+  "body": "{\"lists\":[{\"id\":\"<id11>\",\"name\":\"Groceries\"}],\"default\":\"<id11>\"}"
+ },
+ {
+  "label": "shortfall",
+  "request": "POST /api/recipes/test-bread/shortfall",
+  "status": 200,
+  "body": "{\"added\":2,\"updated\":0,\"items\":[\"1\",\"1\"],\"message\":\"Added 2 items to the shopping list\"}"
+ },
+ {
+  "label": "cooked",
+  "request": "POST /api/recipes/test-bread/cooked",
+  "status": 200,
+  "body": "{\"event\":{\"id\":13,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"recipe\":\"Test bread\",\"detail\":\"0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"skipped\":[]}"
+ },
+ {
+  "label": "cooked recent",
+  "request": "GET /api/cooked/recent",
+  "status": 200,
+  "body": "{\"cooked\":[]}"
+ },
+ {
+  "label": "put-away list",
+  "request": "GET /api/put-away",
+  "status": 200,
+  "body": "{\"items\":[{\"item_id\":\"item-milk\",\"list_id\":\"l1\",\"food_id\":null,\"food_name\":\"\",\"display\":\"milk\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":null,\"base_unit\":null,\"count_label\":null,\"buy_units\":[],\"needs_amount\":false},{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true},{\"item_id\":\"item-flour\",\"list_id\":\"l1\",\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"display\":\"1 bag flour\",\"suggested_amount\":907.18,\"suggested_text\":\"2 lb\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"g\",\"count_label\":\"grams\",\"buy_units\":[\"2 lb bag\"],\"needs_amount\":false}],\"auto_hours\":24}"
+ },
+ {
+  "label": "put-away confirm",
+  "request": "POST /api/put-away",
+  "status": 200,
+  "body": "{\"event\":{\"id\":14,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"items\":[{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true}]}"
+ },
+ {
+  "label": "put-away after",
+  "request": "GET /api/put-away",
+  "status": 200,
+  "body": "{\"items\":[{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true}],\"auto_hours\":24}"
+ },
+ {
+  "label": "decode",
+  "request": "POST /api/barcodes/decode",
+  "status": 200,
+  "body": "{\"codes\":[\"5000000000005\"]}"
+ },
+ {
+  "label": "barcode unknown",
+  "request": "GET /api/barcodes/5000000000005",
+  "status": 200,
+  "body": "{\"code\":\"5000000000005\",\"product_name\":\"Plain flour\",\"brand\":\"Mill\",\"quantity_text\":\"2 lb\",\"package_text\":\"2 lb\",\"found\":true,\"off_error\":null,\"matched\":false,\"food_id\":null,\"food_name\":\"\",\"suggestions\":[{\"id\":\"<id1>\",\"name\":\"Flour\"}],\"unit_name\":null}"
+ },
+ {
+  "label": "barcode scan",
+  "request": "POST /api/barcodes/5000000000005",
+  "status": 200,
+  "body": "{\"barcode\":{\"code\":\"5000000000005\",\"product_name\":\"Plain flour\",\"brand\":\"Mill\",\"quantity_text\":\"2 lb\",\"package_text\":\"\",\"found\":true,\"off_error\":null,\"matched\":true,\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"suggestions\":[],\"unit_name\":\"2 lb bag\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"amount\":907.184,\"amount_text\":\"907 g\"},\"event\":{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":3268.736,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"3.27 kg\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false}}"
+ },
+ {
+  "label": "barcode known",
+  "request": "GET /api/barcodes/5000000000005",
+  "status": 200,
+  "body": "{\"code\":\"5000000000005\",\"product_name\":\"Plain flour\",\"brand\":\"Mill\",\"quantity_text\":\"2 lb\",\"package_text\":\"\",\"found\":true,\"off_error\":null,\"matched\":true,\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"suggestions\":[],\"unit_name\":\"2 lb bag\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"amount\":907.184,\"amount_text\":\"907 g\"}"
+ },
+ {
+  "label": "activity",
+  "request": "GET /api/activity?limit=5",
+  "status": 200,
+  "body": "{\"events\":[{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":14,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":13,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":12,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"shortfall\",\"summary\":\"Added to the list for Test bread: Tomatoes, Butter\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},{\"id\":11,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Moved Flour to Baking\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false}]}"
+ },
+ {
+  "label": "undo",
+  "request": "POST /api/activity/10/undo",
+  "status": 200,
+  "body": "{\"event\":{\"id\":16,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"undo\",\"summary\":\"Undid: Marked Cumin as on hand\",\"changes\":[{\"row_id\":4,\"before\":{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null}],\"undoes\":10,\"undone_by\":null,\"can_undo\":false}}"
+ },
+ {
+  "label": "sync first",
+  "request": "POST /api/sync",
+  "status": 200,
+  "body": "{\"cooked\":[],\"new_put_away\":0,\"auto_put_away\":null}"
+ },
+ {
+  "label": "sync made this",
+  "request": "POST /api/sync",
+  "status": 200,
+  "body": "{\"cooked\":[\"Cooked Test bread: 2 eggs Egg, 3 c Flour\"],\"new_put_away\":0,\"auto_put_away\":null}"
+ },
+ {
+  "label": "cooked recent after sync",
+  "request": "GET /api/cooked/recent",
+  "status": 200,
+  "body": "{\"cooked\":[{\"timeline_event_id\":\"made-1\",\"recipe_id\":\"<id7>\",\"recipe_name\":\"Test bread\",\"user\":\"Ryan\",\"event_id\":17,\"detail\":\"2 eggs Egg, 3 c Flour\",\"ts\":\"<ts>\",\"undone_by\":null}]}"
+ },
+ {
+  "label": "sync status",
+  "request": "GET /api/sync/status",
+  "status": 200,
+  "body": "{\"running\":true,\"last_error\":null,\"interval\":60,\"home_assistant\":{\"enabled\":false,\"connected\":false}}"
+ },
+ {
+  "label": "hook",
+  "request": "POST /api/hooks/mealie",
+  "status": 200,
+  "body": "{\"ok\":true}"
+ },
+ {
+  "label": "new food",
+  "request": "POST /api/foods",
+  "status": 200,
+  "body": "{\"food_id\":\"<id12>\",\"food_name\":\"Oat milk\",\"created\":true}"
+ },
+ {
+  "label": "existing food",
+  "request": "POST /api/foods",
+  "status": 200,
+  "body": "{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"created\":false}"
+ },
+ {
+  "label": "move",
+  "request": "POST /api/foods/<id2>/move",
+  "status": 200,
+  "body": "{\"food_id\":\"<id13>\",\"food_name\":\"Unsalted butter\",\"created\":true,\"event\":{\"id\":21,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Changed Butter to Unsalted butter\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
+ },
+ {
+  "label": "remove",
+  "request": "DELETE /api/foods/<id3>",
+  "status": 200,
+  "body": "{\"event\":{\"id\":22,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Removed Egg from the pantry\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
+ }
+]
