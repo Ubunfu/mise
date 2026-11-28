@@ -179,7 +179,17 @@ html { scroll-padding: 120px 0 100px; }
 
 /* barcode scanning */
 .search { display: flex; gap: 8px; align-items: center; }
-.search input { flex: 1; min-width: 0; }
+.search-field { position: relative; flex: 1; min-width: 0; }
+.search-field input { padding-right: 44px; }
+.search-field input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.clear-q {
+  position: absolute; top: 50%; right: 0; transform: translateY(-50%);
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--muted); touch-action: manipulation;
+}
+.clear-q[hidden] { display: none; }
+.clear-q:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 .scan-btn { white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .sheet-body > .scan-btn { width: 100%; margin: 4px 0 12px; }
 .photo-btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 4px; font-size: 1rem; }
