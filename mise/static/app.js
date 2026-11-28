@@ -56,7 +56,8 @@ async function undo(id) {
 
 function openSheet(html, onMount) {
   const sheet = $("#sheet");
-  $(".sheet-body", sheet).innerHTML = html;
+  $(".sheet-body", sheet).innerHTML =
+    `<button type="button" class="sheet-x" data-close aria-label="Close">${CLEAR}</button>` + html;
   sheet.hidden = false;
   onMount?.($(".sheet-body", sheet));
 }

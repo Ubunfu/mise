@@ -147,6 +147,15 @@ label { display: block; font-size: .85rem; color: var(--muted); margin: 12px 0 4
   max-width: 640px; margin: 0 auto; animation: up .18s ease-out;
 }
 .sheet-body h2 { margin: 0 0 4px; }
+/* Close X: floats top-right and stays put while the sheet scrolls. */
+.sheet-x {
+  position: sticky; top: 0; float: right; z-index: 1;
+  width: 44px; height: 44px; margin: -10px -8px 0 8px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--muted); touch-action: manipulation;
+}
+.sheet-x svg { pointer-events: none; }
+.sheet-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--soft); border-radius: 12px; padding: 3px; gap: 3px; }
