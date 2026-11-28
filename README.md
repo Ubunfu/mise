@@ -24,9 +24,9 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   how much is in it (“454 g”, “4” sticks, “1 box”), and remembers it as one of the sizes you buy
   that food in. After that the same
   barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
-- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with stock sensors
-  for each counted food, *To put away*, *Running low*, *Use soon* and *Out of* counts, an Activity
-  event for notifications (with Undo from the notification), and Undo / Sync buttons.
+- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with *Low or out*,
+  *To put away*, *Expiring soon* and *Shopping list* sensors (each a count, with the items listed),
+  an Activity event for notifications (with Undo from the notification), and Undo / Sync buttons.
 - **Grouped by food type.** The pantry is split into collapsible sections (Baking, Grains & pasta,
   Canned & jarred, Spices, Dairy & eggs, Produce…). Mise guesses each food's type from its name
   (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
@@ -196,15 +196,29 @@ install in Home Assistant beyond the broker.
 
 | Entity | What it is |
 |---|---|
-| `sensor.mise_<food>_stock` | One per counted food, in g, mL or pieces. Attributes: `display` (“6.5 sticks”), `package`, `running_low`, `use_by` |
-| `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen; `items` lists them |
-| `sensor.mise_running_low` | Counted foods below their *Running low below* amount (set it in the food's settings); `foods` lists them |
-| `sensor.mise_use_soon` | Foods with a use-by date in the next 3 days; `details` has the dates |
-| `sensor.mise_out_of` | Foods Mise tracks that you have none of |
+| `sensor.mise_low_or_out` | Foods in the pantry's **Low / Out** section: out, or below their *Running low below* amount. Staples never count |
+| `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen |
+| `sensor.mise_expiring_soon` | Foods with a use-by date in the next 3 days, or already past it |
+| `sensor.mise_shopping_list` | Unchecked items on your Mealie shopping lists (needs `MEALIE_TOKEN`; updates when Mise checks Mealie, every minute) |
 | `sensor.mise_last_change` | The latest change, with `user`, `at` and `event_id` |
 | `event.mise_activity` | Fires on every change. `event_type` is `cooked`, `bought`, `add`, `use`, `set`, `have` or `undo`; also `summary`, `user`, `event_id`, `can_undo` |
 | `button.mise_undo_last_change` | Undoes the latest change that can be undone |
 | `button.mise_sync_with_mealie` | Checks Mealie for “I Made This” and checked-off items now |
+
+Each of the four list sensors has the count as its state and these attributes:
+
+- `names`: just the names, in order, for a quick list (`state_attr('sensor.mise_low_or_out', 'names')`).
+- `items`: one entry per item with details:
+  - Low or out: `food`, `status` (`out` or `low`), `have` (“1.5 sticks”), and `low_below` for low foods. Out foods come first. Also `out` and `low` counts.
+  - To put away: `food`, `amount` (what Mise will put in, “2 lb bag”) and `from_list` (the shopping list line).
+  - Expiring soon: `food`, `use_by`, `days_left` (negative once past) and `have`, soonest first. Also `expired`.
+  - Shopping list: `item` (“2 cups milk”), `list` and `label`, in list order.
+- `more`: a very long list is cut to keep within Home Assistant's 16 KB attribute limit, and this
+  says how many were left off. The count always includes them.
+
+Earlier versions had a stock sensor per food plus *Running low*, *Use soon* and *Out of*. Mise
+removes those from Home Assistant on its first connect after the upgrade; update any automations
+or cards that used them.
 
 To undo a specific change, publish its `event_id` to `mise/command/undo`. Changes made from
 Home Assistant show as “Home Assistant” in Mise's Activity.
@@ -258,15 +272,15 @@ triggers:
   - trigger: time
     at: "08:00:00"
 conditions:
-  - "{{ states('sensor.mise_running_low') | int(0) + states('sensor.mise_use_soon') | int(0) > 0 }}"
+  - "{{ states('sensor.mise_low_or_out') | int(0) + states('sensor.mise_expiring_soon') | int(0) > 0 }}"
 actions:
   - action: notify.mobile_app_your_phone
     data:
       title: Pantry
       message: >-
-        {% set low = state_attr('sensor.mise_running_low', 'foods') or [] %}
-        {% set soon = state_attr('sensor.mise_use_soon', 'foods') or [] %}
-        {% if low %}Running low: {{ low | join(', ') }}. {% endif %}
+        {% set low = state_attr('sensor.mise_low_or_out', 'names') or [] %}
+        {% set soon = state_attr('sensor.mise_expiring_soon', 'names') or [] %}
+        {% if low %}Low or out: {{ low | join(', ') }}. {% endif %}
         {% if soon %}Use soon: {{ soon | join(', ') }}.{% endif %}
 ```
 
@@ -286,6 +300,61 @@ actions:
       message: >-
         {{ states('sensor.mise_to_put_away') }} items from the shopping trip are waiting to be
         put away. Anything left goes in with its usual size after a day.
+```
+
+### Example dashboard card
+
+Edit a dashboard → Add card → Manual, and paste:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: glance
+    entities:
+      - entity: sensor.mise_low_or_out
+        name: Low / out
+      - entity: sensor.mise_to_put_away
+        name: Put away
+      - entity: sensor.mise_expiring_soon
+        name: Expiring
+      - entity: sensor.mise_shopping_list
+        name: To buy
+  - type: markdown
+    title: Pantry
+    content: |
+      {% set e = 'sensor.mise_low_or_out' %}
+      **Low or out ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}: {{ 'out' if i.status == 'out' else i.have ~ ' (low below ' ~ i.low_below ~ ')' }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_expiring_soon' %}
+      **Expiring soon ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}: {{ 'expired ' ~ (-i.days_left) ~ ' d ago' if i.days_left < 0 else 'today' if i.days_left == 0 else 'in ' ~ i.days_left ~ ' d' }} ({{ i.use_by }})
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_to_put_away' %}
+      **To put away ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}{{ ': ' ~ i.amount if i.amount }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_shopping_list' %}
+      **Shopping list ({{ states(e) }})**
+      {%- for n in state_attr(e, 'names') or [] %}
+      - {{ n }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% if state_attr(e, 'more') %}_…and {{ state_attr(e, 'more') }} more_{% endif %}
 ```
 
 ## API
