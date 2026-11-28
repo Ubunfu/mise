@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "numpy"]
+dev = ["pytest>=8", "numpy", "openpyxl>=3.1"]
 
 [build-system]
 requires = ["setuptools>=69"]

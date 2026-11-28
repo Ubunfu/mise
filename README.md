@@ -357,6 +357,33 @@ cards:
       {% if state_attr(e, 'more') %}_…and {{ state_attr(e, 'more') }} more_{% endif %}
 ```
 
+## Import recipes from a spreadsheet
+
+`scripts/import_recipes.py` loads a recipe spreadsheet into Mealie, one sheet per category and
+one row per recipe (a "Recipe Name" column, with the source link on the name or in any cell).
+Mealie reads ingredients, steps, servings and the picture from each link, as its own *Import from
+URL* does. A recipe typed into a cell (ingredient lines, then numbered steps) is used as is.
+Notes and rating columns become recipe notes. Each ingredient that matches a food and unit already
+in Mealie is linked to it, so Mise can check stock for it; the rest stay as text. No foods or
+units are created.
+
+Run it from any computer on the tailnet. It needs Python 3.10+ and either
+[uv](https://docs.astral.sh/uv/) or `pip install openpyxl`:
+
+```sh
+export MEALIE_URL=https://<machine>.<tailnet>.ts.net:8444
+export MEALIE_TOKEN=…   # a Mealie API token; leave unset to be asked for it
+uv run scripts/import_recipes.py "Good Recipes.xlsx" --dry-run    # changes nothing
+uv run scripts/import_recipes.py "Good Recipes.xlsx" --limit 3    # try a few, then check them
+uv run scripts/import_recipes.py "Good Recipes.xlsx" --rate-from "Ryan Rating"
+```
+
+Recipes already in Mealie (same name or same source link) are skipped, so it's safe to run again.
+If Mealie can't read a page, the recipe is still created with its link and notes and tagged
+*Needs details*. `--only <text>` and `--sheet <name>` narrow the run; `--rate-from <column>` also
+sets your own star rating (8/10 is 4 stars). `--help` lists the rest. Delete the API token in Mealie
+afterwards if you made one just for this.
+
 ## API
 
 Mise's HTTP API (the same one the web app uses) is described by an OpenAPI 3.1 spec:
