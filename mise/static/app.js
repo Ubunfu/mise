@@ -56,7 +56,8 @@ async function undo(id) {
 
 function openSheet(html, onMount) {
   const sheet = $("#sheet");
-  $(".sheet-body", sheet).innerHTML = html;
+  $(".sheet-body", sheet).innerHTML =
+    `<button type="button" class="sheet-x" data-close aria-label="Close">${CLEAR}</button>` + html;
   sheet.hidden = false;
   onMount?.($(".sheet-body", sheet));
 }
@@ -121,17 +122,39 @@ async function renderPantry(q = "") {
   $("#title").textContent = "Pantry";
   view.innerHTML = `
     <div id="banners"></div>
-    <div class="search"><input id="q" type="search" placeholder="Search or add a food" value="${esc(q)}">
+    <div class="search"><div class="search-field"><input id="q" type="search" placeholder="Search or add a food" value="${esc(q)}">
+      <button type="button" class="clear-q" id="clearQ" aria-label="Clear search"${q ? "" : " hidden"}>${CLEAR}</button></div>
       <button class="ghost scan-btn" id="scan" aria-label="Scan a barcode">${CAMERA} Scan</button></div>
     <div id="foods"><p class="empty">Loading…</p></div>`;
   $("#scan").addEventListener("click", () => openScanner("add"));
   const input = $("#q");
+  const clear = $("#clearQ");
   input.addEventListener("input", () => {
+    clear.hidden = !input.value;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadFoods(input.value.trim()), 250);
   });
+  // Clearing keeps the keyboard up if it was already up, but doesn't pop it open
+  // when you were just scrolling the list.
+  let hadFocus = false;
+  clear.addEventListener("pointerdown", () => { hadFocus = document.activeElement === input; });
+  clear.addEventListener("click", () => {
+    const refocus = hadFocus || document.activeElement === clear && !matchMedia("(pointer: coarse)").matches;
+    clearSearch(input, clear);
+    if (refocus) input.focus();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && input.value) { e.preventDefault(); clearSearch(input, clear); }
+  });
   loadBanners();
   await loadFoods(q);
+}
+
+function clearSearch(input, clear) {
+  input.value = "";
+  clear.hidden = true;
+  clearTimeout(searchTimer);
+  loadFoods("");
 }
 
 // "Taken out for …" after I Made This, and the put-away tray.
@@ -249,6 +272,7 @@ function amountText(value, unit) {
 // the phone and read by Mise.
 
 const CAMERA = `<span aria-hidden="true">📷</span>`;
+const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 let liveStop = null;
 
 function openScanner(mode) {
