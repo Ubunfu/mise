@@ -229,6 +229,9 @@ html { scroll-padding: 120px 0 100px; }
 .unit-row.learned .unit-line .sub { margin: 0; }
 .sub.warn { color: var(--warn); }
 .pad { display: block; padding: 10px 12px; margin: 0; }
+/* "+ Add a size / unit": button.link's padding used to win over .pad, leaving
+   the text flush against the card edge. Full-width row, lined up with the unit rows. */
+button.link.pad { width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; border-radius: 0; }
 .advanced { margin-top: 14px; }
 .advanced summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
 #count { margin-bottom: 8px; }
