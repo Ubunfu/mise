@@ -353,31 +353,50 @@ async function startLive(el, done) {
     $(".camera", el)?.remove();
     return;
   }
-  // Browsers only list every camera once access is granted, so count them now.
-  const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => []))
-    .filter((d) => d.kind === "videoinput").length;
+  // Offer a switch on phones and tablets (they nearly all have a front and a back
+  // camera), and anywhere the browser lists more than one. iPhone home-screen apps and
+  // Fully Kiosk can hide the camera list, so the list alone isn't enough. A device that
+  // turns out to have one camera stops offering it.
   const flip = $("#flip", el);
-  if (cams > 1 && !stopped && flip) {
-    flip.hidden = false;
-    flip.addEventListener("click", async () => {
-      const want = facing === "user" ? "environment" : "user";
-      flip.disabled = true;
-      // Most phones and tablets can't run two cameras at once: let go of this one first.
-      stream?.getTracks().forEach((t) => t.stop());
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, width: { ideal: 1920 } }, audio: false });
-        if (stopped) return s.getTracks().forEach((t) => t.stop());
-        facing = want;
-        save("mise.facing", facing);
-        await show(s);
-        msg.textContent = "Point the camera at the barcode.";
-      } catch {
-        msg.textContent = "Couldn't switch cameras.";
-        try { await show(await open(facing)); } catch { msg.textContent = "Mise can't use the camera here. Take a photo instead."; }
-      }
-      flip.disabled = false;
-    });
-  }
+  const offer = () => { if (!stopped && load("mise.oneCamera") !== "1") flip.hidden = false; };
+  if (navigator.maxTouchPoints > 0) offer();
+  const listCams = () => Promise.race([
+    navigator.mediaDevices.enumerateDevices().catch(() => []),
+    new Promise((r) => setTimeout(() => r([]), 1500)),
+  ]).then((ds) => ds.filter((d) => d.kind === "videoinput"));
+  listCams().then((cams) => { if (cams.length > 1) offer(); });
+
+  const openOther = async (want) => {
+    const was = stream?.getVideoTracks()[0]?.getSettings().deviceId;
+    // Most phones and tablets can't run two cameras at once: let go of this one first.
+    stream?.getTracks().forEach((t) => t.stop());
+    try {
+      return await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, width: { ideal: 1920 } }, audio: false });
+    } catch (err) {
+      // Some browsers don't say which way a camera faces: try any other camera instead.
+      const other = (await listCams()).find((d) => d.deviceId && d.deviceId !== was);
+      if (!other) throw err;
+      return navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: other.deviceId }, width: { ideal: 1920 } }, audio: false });
+    }
+  };
+  flip.addEventListener("click", async () => {
+    const want = facing === "user" ? "environment" : "user";
+    flip.disabled = true;
+    try {
+      const s = await openOther(want);
+      if (stopped) return s.getTracks().forEach((t) => t.stop());
+      facing = want;
+      save("mise.facing", facing);
+      await show(s);
+      msg.textContent = "Point the camera at the barcode.";
+    } catch (err) {
+      const none = err?.name === "OverconstrainedError" || err?.name === "NotFoundError";
+      if (none) { save("mise.oneCamera", "1"); flip.hidden = true; }
+      msg.textContent = none ? "This device only has one camera." : `Couldn't switch cameras (${err?.name || "unknown error"}).`;
+      try { await show(await open(facing)); } catch { msg.textContent = "Mise can't use the camera here. Take a photo instead."; }
+    }
+    flip.disabled = false;
+  });
   const detector = "BarcodeDetector" in window
     ? new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] })
     : null;
