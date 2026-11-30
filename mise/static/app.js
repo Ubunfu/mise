@@ -272,7 +272,7 @@ function amountText(value, unit) {
 // the phone and read by Mise.
 
 const CAMERA = `<span aria-hidden="true">📷</span>`;
-const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
+const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 let liveStop = null;
 
@@ -281,7 +281,8 @@ function openScanner(mode) {
   openSheet(`
     <h2>Scan a barcode</h2>
     ${live ? `<div class="camera"><video id="cam" playsinline muted></video><div class="aim"></div></div>
-      <p class="muted" id="camMsg">Point the camera at the barcode.</p>` : ""}
+      <div class="cam-row"><p class="muted" id="camMsg">Point the camera at the barcode.</p>
+        <button type="button" class="ghost small" id="flip" hidden>${FLIP} Switch camera</button></div>` : ""}
     <label class="btn photo-btn">${CAMERA} ${live ? "Or take a photo" : "Take a photo of the barcode"}
       <input type="file" id="shot" accept="image/*" capture="environment" hidden></label>
     <p class="muted" id="shotMsg">${live ? "" : "Fill the photo with the barcode and keep it sharp."}</p>
@@ -324,61 +325,55 @@ async function startLive(el, done) {
   const msg = $("#camMsg", el);
   let stream, timer, stopped = false, busy = false;
   liveStop = () => { stopped = true; clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
-  // Open a camera: the one picked last time on this device, else the rear one.
-  const open = async (deviceId) => {
-    const base = { width: { ideal: 1920 } };
-    const tries = deviceId ? [{ ...base, deviceId: { exact: deviceId } }] : [];
-    tries.push({ ...base, facingMode: "environment" });
+  // Front or back, as picked last time on this device; the back camera by default.
+  // Facing rather than a device id: phones list several back lenses (ultra-wide can't
+  // focus up close), and some in-app browsers (Fully Kiosk) list cameras without ids.
+  let facing = load("mise.facing") === "user" ? "user" : "environment";
+  const open = async (want) => {
+    const tries = [{ facingMode: { exact: want } }, { facingMode: want }];
     let last;
     for (const v of tries) {
-      try { return await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); } catch (err) { last = err; }
+      try { return await navigator.mediaDevices.getUserMedia({ video: { ...v, width: { ideal: 1920 } }, audio: false }); }
+      catch (err) { last = err; }
     }
     throw last;
   };
   const show = async (s) => {
     stream = s;
-    const settings = s.getVideoTracks()[0]?.getSettings() || {};
-    video.classList.toggle("mirror", settings.facingMode === "user");
+    video.classList.toggle("mirror", (s.getVideoTracks()[0]?.getSettings().facingMode || facing) === "user");
     video.srcObject = s;
     await video.play().catch(() => {});
-    return settings.deviceId;
   };
-  let current;
   try {
-    const s = await open(load("mise.camera"));
+    const s = await open(facing);
     if (stopped) return s.getTracks().forEach((t) => t.stop());
-    current = await show(s);
+    await show(s);
   } catch {
     msg.textContent = "Mise can't use the camera here. Take a photo instead.";
     $(".camera", el)?.remove();
     return;
   }
-  // Device names and ids are only listed once camera access is granted, so ask now.
+  // Browsers only list every camera once access is granted, so count them now.
   const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => []))
-    .filter((d) => d.kind === "videoinput" && d.deviceId);
-  if (cams.length > 1 && !stopped) {
-    const flip = document.createElement("button");
-    flip.type = "button";
-    flip.className = "icon flip";
-    flip.title = "Switch camera";
-    flip.setAttribute("aria-label", "Switch camera");
-    flip.innerHTML = FLIP;
-    $(".camera", el).append(flip);
+    .filter((d) => d.kind === "videoinput").length;
+  const flip = $("#flip", el);
+  if (cams > 1 && !stopped && flip) {
+    flip.hidden = false;
     flip.addEventListener("click", async () => {
-      const i = cams.findIndex((c) => c.deviceId === current);
-      const next = cams[(i + 1) % cams.length];
+      const want = facing === "user" ? "environment" : "user";
       flip.disabled = true;
       // Most phones and tablets can't run two cameras at once: let go of this one first.
       stream?.getTracks().forEach((t) => t.stop());
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, deviceId: { exact: next.deviceId } }, audio: false });
+        const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, width: { ideal: 1920 } }, audio: false });
         if (stopped) return s.getTracks().forEach((t) => t.stop());
-        current = await show(s);
-        save("mise.camera", current);
+        facing = want;
+        save("mise.facing", facing);
+        await show(s);
+        msg.textContent = "Point the camera at the barcode.";
       } catch {
-        msg.textContent = "Couldn't switch cameras. Trying the last one again…";
-        try { current = await show(await open(current)); msg.textContent = "Point the camera at the barcode."; }
-        catch { msg.textContent = "Mise can't use the camera here. Take a photo instead."; }
+        msg.textContent = "Couldn't switch cameras.";
+        try { await show(await open(facing)); } catch { msg.textContent = "Mise can't use the camera here. Take a photo instead."; }
       }
       flip.disabled = false;
     });

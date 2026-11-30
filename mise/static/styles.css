@@ -205,7 +205,9 @@ html { scroll-padding: 120px 0 100px; }
 .camera { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 4 / 3; margin-top: 8px; }
 .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .camera video.mirror { transform: scaleX(-1); }
-.camera .flip { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .55); color: #fff; border: 0; border-radius: 50%; width: 48px; height: 48px; }
+.cam-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cam-row #flip { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.cam-row #flip[hidden] { display: none; }
 .camera .aim { position: absolute; inset: 30% 12%; border: 3px solid rgba(255, 255, 255, .85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .25); }
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; min-width: 0; }
