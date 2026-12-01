@@ -54,14 +54,24 @@ async function undo(id) {
 
 // ---- sheet -------------------------------------------------------------
 
+// Runs once when the current sheet closes (the food sheet uses it to refresh the pantry list).
+let onSheetClose = null;
 function openSheet(html, onMount) {
   const sheet = $("#sheet");
+  onSheetClose = null;
   $(".sheet-body", sheet).innerHTML =
     `<button type="button" class="sheet-x" data-close aria-label="Close">${CLEAR}</button>` + html;
   sheet.hidden = false;
   onMount?.($(".sheet-body", sheet));
 }
-function closeSheet() { $("#sheet").hidden = true; }
+function closeSheet() {
+  $("#sheet").hidden = true;
+  const after = onSheetClose;
+  onSheetClose = null;
+  after?.();
+}
+// Show what changed in a food's sheet, keeping the search as typed.
+const refreshPantry = () => { if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || ""); };
 $("#sheet").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeSheet(); });
 
 // ---- sign in -----------------------------------------------------------
@@ -470,7 +480,7 @@ async function addScanned(b, count, packageText) {
       method: "POST", body: { food_id: b.food_id, count, package_text: packageText ?? b.package_text },
     });
     toast(res.event.summary, res.event);
-    if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+    refreshPantry();
     // A food Mise hasn't set up yet: go straight to its settings instead of making you search for it.
     if (res.new_food) openFood(b.food_id, { fresh: true });
     else closeSheet();
@@ -757,6 +767,7 @@ async function openFood(foodId, { fresh = false } = {}) {
       ${data.in_pantry ? `<button class="ghost small danger" id="removeFood">Remove from pantry</button>` : ""}
     </div>
   `, (el) => {
+    onSheetClose = refreshPantry;
     $("#rename", el).addEventListener("click", () => openChangeFood(foodId, st.food_name));
     $("#removeFood", el)?.addEventListener("click", async () => {
       const n = data.barcodes;
