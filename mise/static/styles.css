@@ -268,3 +268,10 @@ button.link.pad { width: 100%; min-height: 44px; padding: 10px 12px; text-align:
 .chosen b { color: var(--ink); }
 .row-actions.left > * { flex: 0 1 auto; }
 button.danger { color: var(--bad); border-color: var(--bad); }
+
+/* Cart button: puts one food on the Mealie shopping list. Quiet until tapped. */
+button.icon.cart { width: 36px; height: 36px; flex: none; background: transparent; color: var(--muted); margin-right: -6px; }
+button.icon.cart:active { background: var(--soft); }
+button.icon.cart.done { color: var(--ok); }
+.list > li:has(.cart) { gap: 8px; }
+.with-icon { display: inline-flex; align-items: center; gap: 6px; }

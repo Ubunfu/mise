@@ -253,3 +253,81 @@ def shortfall_items(check: RecipeCheck, stock: StockService, shopping_list_id: s
                 item["quantity"] = math.ceil(line.quantity - EPS)
         items.append(item)
     return items
+
+
+# ---- adding one food to the list by hand ---------------------------------------
+
+
+@dataclass
+class ListItem:
+    """One shopping-list item to add, and how to say what it is ("Egg (1 dozen)")."""
+
+    item: dict[str, Any]
+    text: str
+
+
+def _amount_text(qty: float, unit: dict | None = None, note: str = "") -> str:
+    if not qty:
+        return note
+    return " ".join(x for x in (_fmt(qty), unit_label(unit), note) if x)
+
+
+def pantry_item(food_id: str, food_name: str, stock: StockService, shopping_list_id: str) -> ListItem:
+    """A food from the pantry, in the amount you usually buy.
+
+    Counted foods go on as one of their usual size (the same way a shortfall
+    does, so the two merge); have/don't foods and staples go on with no amount.
+    """
+    s = stock.settings(food_id, food_name)
+    item: dict[str, Any] = {"shoppingListId": shopping_list_id, "foodId": food_id, "quantity": 0, "note": ""}
+    if s.tracking == "quantity":
+        if s.package_label:
+            item["quantity"] = 1
+            item["note"] = s.package_label
+        elif s.base_unit == "piece":
+            item["quantity"] = 1
+    amount = _amount_text(item["quantity"], None, item["note"])
+    if amount and item["note"] and item["note"][0].isdigit():
+        amount = f"1 × {item['note']}"  # "1 × 5 lb bag", not "1 5 lb bag"
+    return ListItem(item, f"{food_name} ({amount})" if amount else food_name)
+
+
+def recipe_items(
+    recipe: dict, check: RecipeCheck, shopping_list_id: str, *, food_id: str | None = None, text: str | None = None
+) -> list[ListItem]:
+    """One food from a recipe, in the amount the recipe calls for (scaled), whether or not you have it.
+
+    No recipe reference goes on the item: Mealie's "remove recipe" would then
+    take the whole recipe's amounts off the list, and Mise's trimming only
+    looks at items with one. Ingredients not linked to a food go on as text.
+    """
+    base = {"shoppingListId": shopping_list_id, "quantity": 0, "note": ""}
+    if not food_id:
+        wanted = (text or "").strip()
+        if not wanted:
+            return []
+        return [ListItem({**base, "note": wanted}, wanted)]
+
+    line = next((ln for ln in check.lines if ln.food_id == food_id), None)
+    if line is None:
+        return []
+    groups: dict[str | None, list] = {}
+    for ing in recipe.get("recipeIngredient") or []:
+        if ing.get("referencedRecipe") or (ing.get("food") or {}).get("id") != food_id:
+            continue
+        unit = ing.get("unit") or None
+        g = groups.setdefault((unit or {}).get("id"), [0.0, unit])
+        g[0] += (ing.get("quantity") or 0) * check.scale
+    if len(groups) > 1 and line.quantity and line.unit:
+        # "1 cup + 2 tbsp butter": one item in the first unit, when Mise can convert them.
+        groups = {line.unit.get("id"): [line.quantity, line.unit]}
+
+    out = []
+    for qty, unit in groups.values() or [[0.0, None]]:
+        qty = round(qty, 3)
+        item = {**base, "foodId": food_id, "quantity": qty}
+        if qty and unit and unit.get("id"):
+            item["unitId"] = unit["id"]
+        amount = _amount_text(qty, unit if item.get("unitId") else None)
+        out.append(ListItem(item, f"{line.food_name} ({amount})" if amount else line.food_name))
+    return out

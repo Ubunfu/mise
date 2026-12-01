@@ -25,7 +25,7 @@ from pydantic import BaseModel, Field
 from . import barcodes, foodtypes, putaway
 from . import schemas as api
 from .barcodes import OpenFoodFacts
-from .check import check_recipe, shortfall_items
+from .check import ListItem, check_recipe, pantry_item, recipe_items, shortfall_items
 from .cooking import deduct_recipe, recent_cooked
 from .config import Settings, get_settings
 from .db import Database
@@ -60,7 +60,7 @@ TAGS = {
 }
 TAG_INFO = [
     {"name": "Pantry", "description": "What's in stock and how each food is counted."},
-    {"name": "Recipes", "description": "Have-enough checks and pushing shortfalls to the Mealie shopping list."},
+    {"name": "Recipes", "description": "Have-enough checks, and putting shortfalls or single foods on the Mealie shopping list."},
     {"name": "Cooking and put-away", "description": "Taking a recipe out of stock, and putting checked-off shopping away."},
     {"name": "Barcodes", "description": "Decoding photos and remembering which food a barcode is."},
     {"name": "Activity", "description": "The shared feed of changes, with undo."},
@@ -166,6 +166,19 @@ class ScanBody(BaseModel):
 
 
 class ShortfallBody(BaseModel):
+    servings: float | None = None
+    shopping_list_id: str | None = None
+
+
+class ListFoodBody(BaseModel):
+    shopping_list_id: str | None = None
+
+
+class ListIngredientBody(BaseModel):
+    food_id: str | None = None
+    """The recipe's food to add, in the amount the recipe calls for."""
+    text: str | None = Field(None, max_length=500)
+    """Or an ingredient not linked to a food, added as written."""
     servings: float | None = None
     shopping_list_id: str | None = None
 
@@ -532,24 +545,64 @@ def create_app(
             "default": settings.shopping_list_id or (lists[0]["id"] if len(lists) == 1 else None),
         }
 
-    @app.post("/api/recipes/{slug}/shortfall", **returns(api.Shortfall))
-    def add_shortfall(user: UserDep, slug: str, body: ShortfallBody) -> dict:
-        client = as_user(user)
-        list_id = body.shopping_list_id or settings.shopping_list_id
+    def pick_list(client: MealieClient, asked: str | None) -> str:
+        list_id = asked or settings.shopping_list_id
         if not list_id:
             lists = client.shopping_lists()
             if len(lists) != 1:
                 raise StockError("pick which shopping list to use")
             list_id = lists[0]["id"]
+        return list_id
+
+    def put_on_list(client: MealieClient, items: list[dict]) -> tuple[list[dict], list[dict]]:
+        with syncer.lock:  # so the list watcher doesn't trim what Mise just added
+            resp = client.add_shopping_items(items) or {}
+            created, updated = resp.get("createdItems", []), resp.get("updatedItems", [])
+            syncer.mark_added(created + updated)
+        return created, updated
+
+    def listed(user: User, client: MealieClient, wanted: list[ListItem]) -> dict:
+        if not wanted:
+            raise StockError("nothing to add")
+        created, updated = put_on_list(client, [w.item for w in wanted])
+        what = ", ".join(w.text for w in wanted)
+        stock.note(user.name, "listed", f"Added to the list: {what}")
+        return {
+            "added": len(created),
+            "updated": len(updated),
+            "items": [i.get("display") or "" for i in created + updated],
+            "message": f"Added {what} to the shopping list",
+        }
+
+    @app.post("/api/foods/{food_id}/shopping-list", tags=["Recipes"], **returns(api.Listed))
+    def list_food(user: UserDep, food_id: str, body: ListFoodBody) -> dict:
+        """Put one food on the shopping list: counted foods as one of their usual size, others with no amount."""
+        client = as_user(user)
+        list_id = pick_list(client, body.shopping_list_id)
+        return listed(user, client, [pantry_item(food_id, food_name(user, food_id), stock, list_id)])
+
+    @app.post("/api/recipes/{slug}/shopping-list", **returns(api.Listed))
+    def list_ingredient(user: UserDep, slug: str, body: ListIngredientBody) -> dict:
+        """Put one of a recipe's foods on the shopping list in the amount the recipe calls for, even if you have it."""
+        client = as_user(user)
+        list_id = pick_list(client, body.shopping_list_id)
+        recipe = client.recipe(slug)
+        result = check_recipe(recipe, stock, servings=body.servings, household_slug=user.household_slug)
+        wanted = recipe_items(recipe, result, list_id, food_id=body.food_id, text=body.text)
+        if body.food_id and not wanted:
+            raise StockError("that food isn't in this recipe")
+        return listed(user, client, wanted)
+
+    @app.post("/api/recipes/{slug}/shortfall", **returns(api.Shortfall))
+    def add_shortfall(user: UserDep, slug: str, body: ShortfallBody) -> dict:
+        client = as_user(user)
+        list_id = pick_list(client, body.shopping_list_id)
         recipe = client.recipe(slug)
         result = check_recipe(recipe, stock, servings=body.servings, household_slug=user.household_slug)
         items = shortfall_items(result, stock, list_id)
         if not items:
             return {"added": 0, "updated": 0, "items": [], "message": "Nothing to add; you have everything."}
-        with syncer.lock:  # so the list watcher doesn't trim what Mise just added
-            resp = client.add_shopping_items(items) or {}
-            created, updated = resp.get("createdItems", []), resp.get("updatedItems", [])
-            syncer.mark_added(created + updated)
+        created, updated = put_on_list(client, items)
         names = [line.food_name for line in result.lines if line.status in ("short", "missing") and line.food_id]
         stock.note(user.name, "shortfall", f"Added to the list for {result.name}: {', '.join(names)}")
         return {

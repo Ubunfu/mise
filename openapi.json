@@ -819,6 +819,122 @@
         ]
       }
     },
+    "/api/foods/{food_id}/shopping-list": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "List Food",
+        "description": "Put one food on the shopping list: counted foods as one of their usual size, others with no amount.",
+        "operationId": "list_food_api_foods__food_id__shopping_list_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "food_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Food Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListFoodBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/{slug}/shopping-list": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "List Ingredient",
+        "description": "Put one of a recipe's foods on the shopping list in the amount the recipe calls for, even if you have it.",
+        "operationId": "list_ingredient_api_recipes__slug__shopping_list_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListIngredientBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recipes/{slug}/shortfall": {
       "post": {
         "tags": [
@@ -1894,7 +2010,7 @@
           "kind": {
             "type": "string",
             "title": "Kind",
-            "description": "add, use, set, have, bought, cooked, shortfall, settings or undo."
+            "description": "add, use, set, have, bought, cooked, shortfall, listed, settings or undo."
           },
           "summary": {
             "type": "string",
@@ -2222,6 +2338,109 @@
           "connected"
         ],
         "title": "HomeAssistantStatus"
+      },
+      "ListFoodBody": {
+        "properties": {
+          "shopping_list_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopping List Id"
+          }
+        },
+        "type": "object",
+        "title": "ListFoodBody"
+      },
+      "ListIngredientBody": {
+        "properties": {
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servings"
+          },
+          "shopping_list_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopping List Id"
+          }
+        },
+        "type": "object",
+        "title": "ListIngredientBody"
+      },
+      "Listed": {
+        "properties": {
+          "added": {
+            "type": "integer",
+            "title": "Added"
+          },
+          "updated": {
+            "type": "integer",
+            "title": "Updated",
+            "description": "Items Mealie merged into ones already on the list."
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Mealie's display text for each item added or merged into."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What went on, for a toast: \"Added Egg (1 dozen) to the shopping list\"."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "added",
+          "updated",
+          "items",
+          "message"
+        ],
+        "title": "Listed"
       },
       "Me": {
         "properties": {
@@ -4139,7 +4358,7 @@
     },
     {
       "name": "Recipes",
-      "description": "Have-enough checks and pushing shortfalls to the Mealie shopping list."
+      "description": "Have-enough checks, and putting shortfalls or single foods on the Mealie shopping list."
     },
     {
       "name": "Cooking and put-away",

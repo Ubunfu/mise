@@ -284,6 +284,8 @@ function amountText(value, unit) {
 const CAMERA = `<span aria-hidden="true">📷</span>`;
 const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5h2.2l2.4 10a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8l1.1-4.6M5.4 8.5h7.1"/><circle cx="8.8" cy="19.3" r="1.4"/><circle cx="15.8" cy="19.3" r="1.4"/><path d="M19 1.2v5.4M16.3 3.9h5.4" stroke-width="2.2"/></svg>`;
+const cartBtn = (attrs, label) => `<button class="icon cart" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${CART}</button>`;
 let liveStop = null;
 
 function openScanner(mode) {
@@ -624,6 +626,9 @@ async function loadFoods(q) {
         loadFoods($("#q")?.value.trim() || "");
       }),
     );
+    box.querySelectorAll("[data-list-food]").forEach((el) =>
+      el.addEventListener("click", (e) => { e.stopPropagation(); listFood(el.dataset.listFood, el); }),
+    );
     box.querySelectorAll("[data-toggle]").forEach((el) =>
       el.addEventListener("click", async (e) => {
         e.stopPropagation();
@@ -686,8 +691,15 @@ function foodRow(f) {
     right = `<span class="pill staple">Staple</span>`;
   }
   return `<li><button class="row" data-food="${f.food_id}"><div class="name">${esc(f.food_name)}</div>
-    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}</li>`;
+    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f))}</li>`;
 }
+
+// "Add 1 dozen to shopping list": what the pantry's cart button puts on.
+function listLabel(f) {
+  const size = f.tracking === "quantity" && f.package_label;
+  return size ? `Add 1 ${/^\d/.test(size) ? "× " : ""}${size} to shopping list` : "Add to shopping list";
+}
+const listFood = (foodId, btn) => toList(`/api/foods/${foodId}/shopping-list`, {}, btn);
 
 async function change(foodId, action, body) {
   try {
@@ -732,6 +744,7 @@ async function openFood(foodId, { fresh = false } = {}) {
         <button class="ghost" data-act="set">Set to this</button>
       </div>` : st.tracking === "presence" ? `
       <div class="row-actions"><button data-act="${st.have ? "use" : "add"}">${st.have ? "Mark as out" : "Mark as on hand"}</button></div>` : ""}
+    <div class="row-actions left"><button class="ghost small with-icon" id="toList">${CART} ${esc(listLabel(s))}</button></div>
 
     <label for="ftype">Food type</label>
     <select id="ftype">
@@ -768,6 +781,7 @@ async function openFood(foodId, { fresh = false } = {}) {
     </div>
   `, (el) => {
     onSheetClose = refreshPantry;
+    $("#toList", el).addEventListener("click", (e) => listFood(foodId, e.currentTarget));
     $("#rename", el).addEventListener("click", () => openChangeFood(foodId, st.food_name));
     $("#removeFood", el)?.addEventListener("click", async () => {
       const n = data.barcodes;
@@ -1093,6 +1107,10 @@ async function renderCheck(slug, servings) {
   $("#srv")?.addEventListener("change", (e) => renderCheck(slug, Number(e.target.value) || undefined));
   view.querySelectorAll("[data-food]").forEach((el) => el.addEventListener("click", () => openFood(el.dataset.food)));
   $("#shortfall")?.addEventListener("click", () => addShortfall(slug, c.servings));
+  view.querySelectorAll("[data-list-food], [data-list-text]").forEach((el) => el.addEventListener("click", () =>
+    toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
+      servings: c.servings || null, food_id: el.dataset.listFood || null, text: el.dataset.listText || null,
+    }, el)));
   $("#madeit").addEventListener("click", async () => {
     try {
       const res = await api(`/api/recipes/${encodeURIComponent(slug)}/cooked`, {
@@ -1109,29 +1127,41 @@ function lineRow(l) {
     ? `<div class="hst"><span>have <b>${esc(l.have_text)}</b></span><span>need <b>${esc(l.need_text)}</b></span>${l.short_text ? `<span>short <b>${esc(l.short_text)}</b></span>` : ""}</div>`
     : `<div class="sub">${esc(l.reason || l.need_text || "")}${l.source === "mealie" ? " · from Mealie’s on-hand" : ""}</div>`;
   const inner = `<div class="name">${esc(l.food_name)}</div>${hst}`;
+  const what = l.food_id ? `data-list-food="${l.food_id}"` : `data-list-text="${esc(l.food_name)}"`;
+  const label = l.food_id && l.need_text ? `Add ${l.need_text} ${l.food_name} to shopping list` : `Add ${l.food_name} to shopping list`;
   return `<li>${l.food_id ? `<button class="row" data-food="${l.food_id}">${inner}</button>` : `<div class="grow">${inner}</div>`}
-    <span class="pill ${l.status}">${LABEL[l.status]}</span></li>`;
+    <span class="pill ${l.status}">${LABEL[l.status]}</span>${cartBtn(what, label)}</li>`;
 }
 
-async function addShortfall(slug, servings) {
+// The shopping list to add to: the one this phone picked, the server's default, or ask.
+// Calls go(listId) once there is one.
+async function withList(go) {
   try {
-    let listId = state.listId;
-    if (!listId) {
-      const { lists, default: def } = await api("/api/shopping-lists");
-      listId = def;
-      if (!listId) {
-        if (!lists.length) return toast("Make a shopping list in Mealie first");
-        return openSheet(`<h2>Which list?</h2><ul class="list card">${lists.map((l) => `<li><button class="row" data-list="${l.id}"><div class="name">${esc(l.name)}</div></button></li>`).join("")}</ul>`,
-          (el) => el.querySelectorAll("[data-list]").forEach((b) => b.addEventListener("click", () => {
-            state.listId = b.dataset.list; save("mise.list", state.listId); closeSheet(); addShortfall(slug, servings);
-          })));
-      }
-    }
-    const res = await api(`/api/recipes/${encodeURIComponent(slug)}/shortfall`, {
-      method: "POST", body: { servings: servings || null, shopping_list_id: listId },
-    });
-    toast(res.message);
+    if (state.listId) return await go(state.listId);
+    const { lists, default: def } = await api("/api/shopping-lists");
+    if (def) return await go(def);
+    if (!lists.length) return toast("Make a shopping list in Mealie first");
+    openSheet(`<h2>Which list?</h2><ul class="list card">${lists.map((l) => `<li><button class="row" data-list="${l.id}"><div class="name">${esc(l.name)}</div></button></li>`).join("")}</ul>`,
+      (el) => el.querySelectorAll("[data-list]").forEach((b) => b.addEventListener("click", () => {
+        state.listId = b.dataset.list; save("mise.list", state.listId); closeSheet(); withList(go);
+      })));
   } catch (err) { toast(err.message); }
+}
+
+// POST something onto the shopping list and say what went on.
+function toList(path, body, btn) {
+  return withList(async (listId) => {
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api(path, { method: "POST", body: { ...body, shopping_list_id: listId } });
+      toast(res.message);
+      if (btn) btn.classList.add("done");
+    } finally { if (btn) btn.disabled = false; }
+  });
+}
+
+function addShortfall(slug, servings) {
+  return toList(`/api/recipes/${encodeURIComponent(slug)}/shortfall`, { servings: servings || null });
 }
 
 // ---- activity ----------------------------------------------------------
