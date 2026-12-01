@@ -290,6 +290,11 @@ class ShoppingLists(Model):
     default: str | None = Field(description="The list to use without asking, if there is one.")
 
 
+class OnTheList(Model):
+    foods: dict[str, list[str]] = Field(description="Food id to Mealie's display text of each unchecked item for it.")
+    notes: list[str] = Field(description="Unchecked items not linked to a food, as written.")
+
+
 class Shortfall(Model):
     added: int
     updated: int = Field(description="Items Mealie merged into ones already on the list.")

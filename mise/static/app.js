@@ -30,14 +30,24 @@ async function api(path, opts = {}) {
 // ---- toast with undo ---------------------------------------------------
 
 let toastTimer;
-function toast(text, event) {
+let toastAction = null;
+// A toast, with Undo for an undoable event, or one other button: action = { label, run }.
+function toast(text, event, action) {
   const t = $("#toast");
-  t.innerHTML = `<span class="grow">${esc(text)}</span>${event?.can_undo ? `<button data-undo="${event.id}">Undo</button>` : ""}`;
+  toastAction = action || null;
+  t.innerHTML = `<span class="grow">${esc(text)}</span>${event?.can_undo ? `<button data-undo="${event.id}">Undo</button>` : ""}` +
+    (action ? `<button data-action>${esc(action.label)}</button>` : "");
   t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), 6000);
 }
 $("#toast").addEventListener("click", async (e) => {
+  if (e.target.dataset.action !== undefined && toastAction) {
+    const run = toastAction.run;
+    toastAction = null;
+    $("#toast").hidden = true;
+    return run();
+  }
   const id = e.target.dataset.undo;
   if (!id) return;
   $("#toast").hidden = true;
@@ -285,7 +295,24 @@ const CAMERA = `<span aria-hidden="true">📷</span>`;
 const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5h2.2l2.4 10a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8l1.1-4.6M5.4 8.5h7.1"/><circle cx="8.8" cy="19.3" r="1.4"/><circle cx="15.8" cy="19.3" r="1.4"/><path d="M19 1.2v5.4M16.3 3.9h5.4" stroke-width="2.2"/></svg>`;
-const cartBtn = (attrs, label) => `<button class="icon cart" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${CART}</button>`;
+const CART_ON = CART.replace(/<path d="M19 1\.2[^>]*>/, '<path d="M15.6 4l2.4 2.4 4.3-4.8" stroke-width="2.4"/>');
+const cartBtn = (attrs, label, listed) => {
+  const title = listed ? `On the shopping list: ${listed.join(", ")}` : label;
+  return `<button class="icon cart${listed ? " on" : ""}" ${attrs} data-label="${esc(label)}" aria-label="${esc(title)}" title="${esc(title)}">${listed ? CART_ON : CART}</button>`;
+};
+
+// What's on the Mealie shopping lists now, so a cart shows green with a check: { foods: {id: [text]}, notes: [text] }.
+const onList = { foods: {}, notes: [] };
+let onListAt = 0;
+async function loadOnList() {
+  if (Date.now() - onListAt < 15000) return;  // typing a search shouldn't ask Mealie on every pause
+  try { Object.assign(onList, await api("/api/shopping-list")); onListAt = Date.now(); } catch { /* carts just stay plain */ }
+}
+const listedFood = (id) => onList.foods[id]?.length ? onList.foods[id] : null;
+const listedText = (text) => {
+  const t = String(text).trim().toLowerCase();
+  return onList.notes.some((n) => n.toLowerCase() === t) ? [text] : null;
+};
 let liveStop = null;
 
 function openScanner(mode) {
@@ -590,7 +617,7 @@ async function loadFoods(q) {
   const box = $("#foods");
   if (!box) return;
   try {
-    const { foods, types } = await api(`/api/pantry${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+    const [{ foods, types }] = await Promise.all([api(`/api/pantry${q ? `?q=${encodeURIComponent(q)}` : ""}`), loadOnList()]);
     const offerCreate = q && !foods.some((f) => sameName(f.food_name, q));
     if (!foods.length && !q) {
       box.innerHTML = `<p class="empty">Nothing tracked yet. Search for a food above to start, such as eggs or flour.</p>`;
@@ -691,7 +718,7 @@ function foodRow(f) {
     right = `<span class="pill staple">Staple</span>`;
   }
   return `<li><button class="row" data-food="${f.food_id}"><div class="name">${esc(f.food_name)}</div>
-    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f))}</li>`;
+    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
 }
 
 // "Add 1 dozen to shopping list": what the pantry's cart button puts on.
@@ -699,7 +726,14 @@ function listLabel(f) {
   const size = f.tracking === "quantity" && f.package_label;
   return size ? `Add 1 ${/^\d/.test(size) ? "× " : ""}${size} to shopping list` : "Add to shopping list";
 }
-const listFood = (foodId, btn) => toList(`/api/foods/${foodId}/shopping-list`, {}, btn);
+const listFood = (foodId, btn) => cartTap(btn, () => toList(`/api/foods/${foodId}/shopping-list`, {}, btn, foodId));
+
+// A green cart says what's already on the list and offers to add more; a plain one adds.
+function cartTap(btn, add) {
+  const listed = btn?.classList.contains("on") && (listedFood(btn.dataset.listFood) || listedText(btn.dataset.listText || ""));
+  if (!listed) return add();
+  toast(`Already on the shopping list: ${listed.join(", ")}`, null, { label: "Add more", run: add });
+}
 
 async function change(foodId, action, body) {
   try {
@@ -744,7 +778,7 @@ async function openFood(foodId, { fresh = false } = {}) {
         <button class="ghost" data-act="set">Set to this</button>
       </div>` : st.tracking === "presence" ? `
       <div class="row-actions"><button data-act="${st.have ? "use" : "add"}">${st.have ? "Mark as out" : "Mark as on hand"}</button></div>` : ""}
-    <div class="row-actions left"><button class="ghost small with-icon" id="toList">${CART} ${esc(listLabel(s))}</button></div>
+    <div class="row-actions left"><button class="ghost small with-icon cart-text${listedFood(foodId) ? " on" : ""}" id="toList" data-list-food="${foodId}">${listedFood(foodId) ? `${CART_ON} On the shopping list` : `${CART} ${esc(listLabel(s))}`}</button></div>
 
     <label for="ftype">Food type</label>
     <select id="ftype">
@@ -1084,7 +1118,7 @@ const LABEL = { enough: "Enough", short: "Short", missing: "Out", staple: "Stapl
 async function renderCheck(slug, servings) {
   view.innerHTML = `<p class="empty">Checking…</p>`;
   let c;
-  try { c = await api(`/api/recipes/${encodeURIComponent(slug)}/check${servings ? `?servings=${servings}` : ""}`); }
+  try { [c] = await Promise.all([api(`/api/recipes/${encodeURIComponent(slug)}/check${servings ? `?servings=${servings}` : ""}`), loadOnList()]); }
   catch (err) { view.innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
   state.recipe = { slug, servings: c.servings };
   const short = (c.counts.short || 0) + (c.counts.missing || 0);
@@ -1108,9 +1142,9 @@ async function renderCheck(slug, servings) {
   view.querySelectorAll("[data-food]").forEach((el) => el.addEventListener("click", () => openFood(el.dataset.food)));
   $("#shortfall")?.addEventListener("click", () => addShortfall(slug, c.servings));
   view.querySelectorAll("[data-list-food], [data-list-text]").forEach((el) => el.addEventListener("click", () =>
-    toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
+    cartTap(el, () => toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
       servings: c.servings || null, food_id: el.dataset.listFood || null, text: el.dataset.listText || null,
-    }, el)));
+    }, el))));
   $("#madeit").addEventListener("click", async () => {
     try {
       const res = await api(`/api/recipes/${encodeURIComponent(slug)}/cooked`, {
@@ -1130,7 +1164,7 @@ function lineRow(l) {
   const what = l.food_id ? `data-list-food="${l.food_id}"` : `data-list-text="${esc(l.food_name)}"`;
   const label = l.food_id && l.need_text ? `Add ${l.need_text} ${l.food_name} to shopping list` : `Add ${l.food_name} to shopping list`;
   return `<li>${l.food_id ? `<button class="row" data-food="${l.food_id}">${inner}</button>` : `<div class="grow">${inner}</div>`}
-    <span class="pill ${l.status}">${LABEL[l.status]}</span>${cartBtn(what, label)}</li>`;
+    <span class="pill ${l.status}">${LABEL[l.status]}</span>${cartBtn(what, label, l.food_id ? listedFood(l.food_id) : listedText(l.food_name))}</li>`;
 }
 
 // The shopping list to add to: the one this phone picked, the server's default, or ask.
@@ -1155,8 +1189,26 @@ function toList(path, body, btn) {
     try {
       const res = await api(path, { method: "POST", body: { ...body, shopping_list_id: listId } });
       toast(res.message);
-      if (btn) btn.classList.add("done");
+      if (btn) markListed(btn, res.items);
     } finally { if (btn) btn.disabled = false; }
+  });
+}
+
+// Turn a cart (and any other cart for the same food on screen) green after adding.
+function markListed(btn, items) {
+  const id = btn.dataset.listFood;
+  const text = btn.dataset.listText;
+  if (id) onList.foods[id] = items.length ? items : onList.foods[id] || ["added"];
+  else if (text) onList.notes.push(text);
+  const same = id ? document.querySelectorAll(`[data-list-food="${CSS.escape(id)}"]`) : [btn];
+  same.forEach((b) => {
+    b.classList.add("on");
+    if (b.classList.contains("cart-text")) b.innerHTML = `${CART_ON} On the shopping list`;
+    else {
+      b.innerHTML = CART_ON;
+      const title = `On the shopping list: ${(id ? onList.foods[id] : [text]).join(", ")}`;
+      b.title = title; b.setAttribute("aria-label", title);
+    }
   });
 }
 
@@ -1196,6 +1248,7 @@ $("#tabs").addEventListener("click", (e) => {
   if (!b) return;
   if (state.tab === "recipes" && b.dataset.tab === "recipes") state.recipe = null;
   state.tab = b.dataset.tab;
+  onListAt = 0;  // a fresh look at the shopping list on each tab
   render();
 });
 

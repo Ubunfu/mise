@@ -162,6 +162,12 @@
   "body": "{\"added\":1,\"updated\":0,\"items\":[\"4.0\"],\"message\":\"Added Butter (4 tbsp) to the shopping list\"}"
  },
  {
+  "label": "on the list",
+  "request": "GET /api/shopping-list",
+  "status": 200,
+  "body": "{\"foods\":{\"<id6>\":[\"1\"],\"<id2>\":[\"1\",\"4.0\"],\"<id3>\":[\"1\"]},\"notes\":[]}"
+ },
+ {
   "label": "cooked",
   "request": "POST /api/recipes/test-bread/cooked",
   "status": 200,

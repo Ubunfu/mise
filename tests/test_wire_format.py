@@ -69,6 +69,7 @@ def scenario(client, fake, off_fake, db):
         ("shortfall", "POST", f"/api/recipes/{RECIPE['slug']}/shortfall", {"servings": 8}),
         ("list food", "POST", f"/api/foods/{eggs}/shopping-list", {}),
         ("list ingredient", "POST", f"/api/recipes/{RECIPE['slug']}/shopping-list", {"food_id": butter}),
+        ("on the list", "GET", "/api/shopping-list", None),
         ("cooked", "POST", f"/api/recipes/{RECIPE['slug']}/cooked", {}),
         ("cooked recent", "GET", "/api/cooked/recent", None),
         ("put-away list", "GET", "/api/put-away", None),

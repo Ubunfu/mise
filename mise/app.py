@@ -51,7 +51,7 @@ Calls made from this page change your real pantry.
 # Swagger UI groups operations by tag. Each /api/<first segment> maps to one.
 TAGS = {
     "pantry": "Pantry", "foods": "Pantry", "food-types": "Pantry",
-    "recipes": "Recipes", "shopping-lists": "Recipes",
+    "recipes": "Recipes", "shopping-lists": "Recipes", "shopping-list": "Recipes",
     "cooked": "Cooking and put-away", "put-away": "Cooking and put-away",
     "barcodes": "Barcodes",
     "activity": "Activity",
@@ -573,6 +573,22 @@ def create_app(
             "items": [i.get("display") or "" for i in created + updated],
             "message": f"Added {what} to the shopping list",
         }
+
+    @app.get("/api/shopping-list", **returns(api.OnTheList))
+    def on_the_list(user: UserDep) -> dict:
+        """What's on the household's shopping lists now (unchecked), by food, for the green cart buttons."""
+        foods: dict[str, list[str]] = {}
+        notes: list[str] = []
+        for item in as_user(user).shopping_items():
+            if item.get("checked"):
+                continue
+            food_id = (item.get("food") or {}).get("id") or item.get("foodId")
+            display = item.get("display") or item.get("note") or ""
+            if food_id:
+                foods.setdefault(food_id, []).append(display)
+            elif (item.get("note") or "").strip():
+                notes.append(item["note"].strip())
+        return {"foods": foods, "notes": notes}
 
     @app.post("/api/foods/{food_id}/shopping-list", tags=["Recipes"], **returns(api.Listed))
     def list_food(user: UserDep, food_id: str, body: ListFoodBody) -> dict:
