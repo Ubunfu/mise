@@ -284,7 +284,7 @@ function amountText(value, unit) {
 const CAMERA = `<span aria-hidden="true">📷</span>`;
 const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6.2"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>`;
+const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5h2.2l2.4 10a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8l1.1-4.6M5.4 8.5h7.1"/><circle cx="8.8" cy="19.3" r="1.4"/><circle cx="15.8" cy="19.3" r="1.4"/><path d="M18.5 1.8v6.4M15.3 5h6.4" stroke-width="2.3"/></svg>`;
 const cartBtn = (attrs, label) => `<button class="icon cart" ${attrs} aria-label="${esc(label)}" title="${esc(label)}">${CART}</button>`;
 let liveStop = null;
 

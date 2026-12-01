@@ -1,5 +1,5 @@
 // Offline: show the app shell and the last pantry list read-only. Changes need the server.
-const CACHE = "mise-v13";
+const CACHE = "mise-v14";
 const SHELL = ["/", "/static/app.js", "/static/styles.css", "/static/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
