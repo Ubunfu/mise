@@ -819,6 +819,33 @@
         ]
       }
     },
+    "/api/shopping-list": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "On The List",
+        "description": "What's on the household's shopping lists now (unchecked), by food, for the green cart buttons.",
+        "operationId": "on_the_list_api_shopping_list_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnTheList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
     "/api/foods/{food_id}/shopping-list": {
       "post": {
         "tags": [
@@ -2618,6 +2645,36 @@
           "ok"
         ],
         "title": "Ok"
+      },
+      "OnTheList": {
+        "properties": {
+          "foods": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Foods",
+            "description": "Food id to Mealie's display text of each unchecked item for it."
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "Unchecked items not linked to a food, as written."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "foods",
+          "notes"
+        ],
+        "title": "OnTheList"
       },
       "Pantry": {
         "properties": {

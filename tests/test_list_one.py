@@ -102,3 +102,19 @@ def test_never_trimmed(stocked, fake, stock):
     assert len(before) == 2
     assert watcher.run_once()["trimmed"] is None
     assert fake.items == before
+
+
+def test_what_is_on_the_list(client, fake, stocked):
+    """Unchecked items, however they got there, by food; unlinked ones by their text."""
+    client.post(f"/api/foods/{FLOUR['id']}/shopping-list", json={})
+    fake.items += [
+        {"id": "x1", "checked": False, "foodId": EGGS["id"], "food": EGGS, "display": "2 Egg", "note": ""},
+        {"id": "x2", "checked": True, "foodId": BUTTER["id"], "food": BUTTER, "display": "1 Butter", "note": ""},
+        {"id": "x3", "checked": False, "foodId": None, "food": None, "display": "maple syrup", "note": "maple syrup "},
+    ]
+    r = client.get("/api/shopping-list")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body["foods"]) == {FLOUR["id"], EGGS["id"]}
+    assert body["foods"][EGGS["id"]] == ["2 Egg"]
+    assert body["notes"] == ["maple syrup"]

@@ -18,6 +18,8 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   have/don't foods and staples with no amount. On a recipe, each ingredient's cart button adds
   the amount the recipe calls for at the servings shown, even if you have it. Both use the same
   list as the shortfall button, and Mise never trims what you add this way.
+  A cart turns green with a check when that food is already on any of the household's Mealie
+  lists (unchecked, however it got there); tapping it says what's there and offers *Add more*.
 - **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
   anyone's account, and within a minute Mise takes off what you have enough of and cuts what
   you're short on to the shortfall. Only what a recipe newly adds is checked, so anything you
