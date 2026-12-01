@@ -54,14 +54,24 @@ async function undo(id) {
 
 // ---- sheet -------------------------------------------------------------
 
+// Runs once when the current sheet closes (the food sheet uses it to refresh the pantry list).
+let onSheetClose = null;
 function openSheet(html, onMount) {
   const sheet = $("#sheet");
+  onSheetClose = null;
   $(".sheet-body", sheet).innerHTML =
     `<button type="button" class="sheet-x" data-close aria-label="Close">${CLEAR}</button>` + html;
   sheet.hidden = false;
   onMount?.($(".sheet-body", sheet));
 }
-function closeSheet() { $("#sheet").hidden = true; }
+function closeSheet() {
+  $("#sheet").hidden = true;
+  const after = onSheetClose;
+  onSheetClose = null;
+  after?.();
+}
+// Show what changed in a food's sheet, keeping the search as typed.
+const refreshPantry = () => { if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || ""); };
 $("#sheet").addEventListener("click", (e) => { if (e.target.dataset.close !== undefined) closeSheet(); });
 
 // ---- sign in -----------------------------------------------------------
@@ -469,9 +479,11 @@ async function addScanned(b, count, packageText) {
     const res = await api(`/api/barcodes/${b.code}`, {
       method: "POST", body: { food_id: b.food_id, count, package_text: packageText ?? b.package_text },
     });
-    closeSheet();
     toast(res.event.summary, res.event);
-    if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+    refreshPantry();
+    // A food Mise hasn't set up yet: go straight to its settings instead of making you search for it.
+    if (res.new_food) openFood(b.food_id, { fresh: true });
+    else closeSheet();
   } catch (err) { toast(err.message); }
 }
 
@@ -486,6 +498,7 @@ function openMatch(b, mode) {
   openSheet(`
     <h2>${esc(title)}</h2>
     <p class="muted">${known}</p>
+    <p class="intro"><b>New barcode.</b> Link it to a food and its package size once, and next time it goes straight in.</p>
     <label for="foodQ">Which food is it?</label>
     <div class="picks" id="picks">${b.suggestions.map(pick).join("")}</div>
     <input id="foodQ" type="search" placeholder="Search your Mealie foods, or type a new one" autocomplete="off">
@@ -497,7 +510,6 @@ function openMatch(b, mode) {
       ${mode === "putaway" ? "" : `<div><label for="count">How many did you buy?</label>
         <input id="count" type="number" min="1" max="99" value="1" inputmode="numeric"></div>`}
     </div>
-    <p class="muted small-print">Mise remembers this, so next time the barcode goes straight in.</p>
     <div class="row-actions">
       <button class="ghost" id="matchCancel">Cancel</button>
       <button id="matchOk">${mode === "putaway" ? "Use it" : "Add to stock"}</button>
@@ -693,7 +705,7 @@ function useBy(st) {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-async function openFood(foodId) {
+async function openFood(foodId, { fresh = false } = {}) {
   let data;
   try { data = await api(`/api/foods/${foodId}`); } catch (err) { return toast(err.message); }
   const { stock: st, settings: s, recipe_units: learned = [], unit_choices: choices = [] } = data;
@@ -704,6 +716,7 @@ async function openFood(foodId) {
   const buys = (s.units || []).filter((u) => u.buy);
   openSheet(`
     <h2>${esc(st.food_name)}</h2>
+    ${fresh ? `<p class="intro"><b>New to your pantry.</b> Choose how Mise tracks it and its units, then tap Save settings.</p>` : ""}
     <div class="muted">${st.tracking === "quantity" ? `On hand: <b>${esc(st.display)}</b>` : st.tracking === "staple" ? "Staple: always counted as on hand" : st.have ? "On hand" : "Out"}${useBy(st) ? ` · use by ${esc(useBy(st))}` : ""}</div>
 
     ${st.tracking === "quantity" ? `
@@ -754,6 +767,7 @@ async function openFood(foodId) {
       ${data.in_pantry ? `<button class="ghost small danger" id="removeFood">Remove from pantry</button>` : ""}
     </div>
   `, (el) => {
+    onSheetClose = refreshPantry;
     $("#rename", el).addEventListener("click", () => openChangeFood(foodId, st.food_name));
     $("#removeFood", el)?.addEventListener("click", async () => {
       const n = data.barcodes;
