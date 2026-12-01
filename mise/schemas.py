@@ -391,6 +391,7 @@ class SyncResult(Model):
     cooked: list[str] = Field(description="Summaries of I Made This deductions made.")
     new_put_away: int
     auto_put_away: str | None
+    trimmed: str | None = Field(description="What came off recipes added to a list from Mealie, if anything.")
 
 
 class HomeAssistantStatus(Model):

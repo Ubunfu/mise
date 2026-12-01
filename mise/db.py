@@ -164,6 +164,14 @@ MIGRATIONS: list[str] = [
         type TEXT NOT NULL
     );
     """,
+    """
+    -- Recipe amounts Mise has already looked at on Mealie shopping list items, by recipe
+    -- reference id, so only what a recipe newly adds gets trimmed to what you're short.
+    CREATE TABLE list_recipe_ref (
+        ref_id TEXT PRIMARY KEY,
+        amount REAL NOT NULL
+    );
+    """,
 ]
 
 

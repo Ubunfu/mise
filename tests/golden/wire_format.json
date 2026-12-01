@@ -219,13 +219,13 @@
   "label": "sync first",
   "request": "POST /api/sync",
   "status": 200,
-  "body": "{\"cooked\":[],\"new_put_away\":0,\"auto_put_away\":null}"
+  "body": "{\"cooked\":[],\"new_put_away\":0,\"auto_put_away\":null,\"trimmed\":null}"
  },
  {
   "label": "sync made this",
   "request": "POST /api/sync",
   "status": 200,
-  "body": "{\"cooked\":[\"Cooked Test bread: 2 eggs Egg, 3 c Flour\"],\"new_put_away\":0,\"auto_put_away\":null}"
+  "body": "{\"cooked\":[\"Cooked Test bread: 2 eggs Egg, 3 c Flour\"],\"new_put_away\":0,\"auto_put_away\":null,\"trimmed\":null}"
  },
  {
   "label": "cooked recent after sync",

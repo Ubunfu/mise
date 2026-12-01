@@ -12,6 +12,12 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Shortfall to the shopping list.** One tap adds only what's missing to your Mealie list,
   rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
   existing line for the same food instead of adding a duplicate.
+- **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
+  anyone's account, and within a minute Mise takes off what you have enough of and cuts what
+  you're short on to the shortfall. Only what a recipe newly adds is checked, so anything you
+  put back by hand stays. Shopping lists belong to the whole Mealie household, but Mealie only
+  shows the lists the signed-in person created until you tick *Show all* on its Shopping Lists
+  page (once per browser).
 - **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
   recipe's counted ingredients come out of stock right away. The Pantry screen shows what was
   taken, with Undo. Have/out foods (a jar of cumin) aren't used up by one recipe, and staples
@@ -118,6 +124,7 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
 | `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
+| `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
 | `MQTT_HOST` | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
