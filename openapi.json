@@ -3845,6 +3845,18 @@
               }
             ],
             "title": "Auto Put Away"
+          },
+          "trimmed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trimmed",
+            "description": "What came off recipes added to a list from Mealie, if anything."
           }
         },
         "additionalProperties": false,
@@ -3852,7 +3864,8 @@
         "required": [
           "cooked",
           "new_put_away",
-          "auto_put_away"
+          "auto_put_away",
+          "trimmed"
         ],
         "title": "SyncResult"
       },

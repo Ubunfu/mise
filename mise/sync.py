@@ -1,4 +1,5 @@
-"""Watching Mealie: "I Made This" deducts stock, checked-off list items fill the put-away tray.
+"""Watching Mealie: "I Made This" deducts stock, checked-off list items fill the put-away tray,
+and recipes added to a list from Mealie get trimmed to what you're short (see trim.py).
 
 Mealie doesn't send a dedicated "made this" event, so Mise polls once a minute.
 A Mealie notifier pointed at /api/hooks/mealie makes it react within seconds.
@@ -10,7 +11,7 @@ import logging
 import threading
 from datetime import datetime, timezone
 
-from . import putaway
+from . import putaway, trim
 from .cooking import deduct_recipe
 from .mealie import MealieClient, MealieError
 from .stock import StockService
@@ -29,15 +30,17 @@ def _parse_ts(value: str | None) -> datetime | None:
 
 
 class Syncer:
-    def __init__(self, stock: StockService, mealie: MealieClient, interval: float = 60):
+    def __init__(self, stock: StockService, mealie: MealieClient, interval: float = 60, trim_lists: bool = True):
         self.stock = stock
         self.mealie = mealie
         self.interval = interval
+        self.trim_lists = trim_lists
         self._run_lock = threading.Lock()
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.household_id: str | None = None
+        self.household_slug: str | None = None
         self.last_error: str | None = None
         self.on_shopping_items: list = []
         """Called with every shopping list item read from Mealie, each pass (Home Assistant's Shopping list)."""
@@ -64,12 +67,14 @@ class Syncer:
     def run_once(self) -> dict:
         """Check Mealie once. Safe to call from several places; runs one at a time."""
         with self._run_lock:
-            result = {"cooked": [], "new_put_away": 0, "auto_put_away": None}
+            result = {"cooked": [], "new_put_away": 0, "auto_put_away": None, "trimmed": None}
             try:
                 if self.household_id is None:
-                    self.household_id = str(self.mealie.me().get("householdId") or "")
+                    me = self.mealie.me()
+                    self.household_id = str(me.get("householdId") or "")
+                    self.household_slug = str(me.get("householdSlug") or "")
                 result["cooked"] = self._cooking()
-                result["new_put_away"] = self._lists()
+                result["new_put_away"], result["trimmed"] = self._lists()
                 ev = putaway.auto_apply_stale(self.stock)
                 result["auto_put_away"] = ev["summary"] if ev else None
                 self.last_error = None
@@ -115,8 +120,35 @@ class Syncer:
                 (ev["id"], str(ev.get("recipeId") or ""), name, "Mise", detail),
             )
 
-    def _lists(self) -> int:
+    @property
+    def lock(self) -> threading.Lock:
+        """Held during a pass. Hold it to add to a list and mark_added() before Mise looks."""
+        return self._run_lock
+
+    def mark_added(self, items: list[dict]) -> None:
+        """Items Mise itself just put on a list: already only what's short, so never trimmed."""
+        trim.mark_seen(self.stock, items)
+
+    def _trim(self, items: list[dict]) -> str | None:
+        if self._get("trim_started") is None:
+            # First look (or first since updating): what's already on the lists stays.
+            trim.mark_seen(self.stock, items)
+            self._set("trim_started", datetime.now(timezone.utc).isoformat())
+            return None
+        trim.forget_missing(self.stock, items)
+        if not self.trim_lists:
+            trim.mark_seen(self.stock, items)
+            return None
+        text = trim.summary(trim.trim(self.stock, self.mealie, items, self.household_slug))
+        if text:
+            self.stock.note("Mise", "trimmed", text)
+        return text
+
+    def _lists(self) -> tuple[int, str | None]:
         items = self.mealie.shopping_items()
+        trimmed = self._trim(items)
+        if trimmed:
+            items = self.mealie.shopping_items()
         for listener in self.on_shopping_items:
             try:
                 listener(items)
@@ -134,7 +166,7 @@ class Syncer:
         putaway.unchecked(self.stock, [i["id"] for i in items if not i.get("checked")])
         if first:
             self._set("lists_started", datetime.now(timezone.utc).isoformat())
-        return new
+        return new, trimmed
 
     # ---- background loop --------------------------------------------------
 

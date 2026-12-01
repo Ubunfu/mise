@@ -82,6 +82,16 @@ class FakeMealie:
             return httpx.Response(200, json={"items": items})
         if path == "/households/shopping/items":
             return httpx.Response(200, json={"items": self.items})
+        if path.startswith("/households/shopping/items/") and request.method in ("PUT", "DELETE"):
+            iid = path.rsplit("/", 1)[-1]
+            idx = next((n for n, x in enumerate(self.items) if x["id"] == iid), None)
+            if idx is None:
+                return httpx.Response(404, json={"detail": "nf"})
+            if request.method == "DELETE":
+                self.items.pop(idx)
+                return httpx.Response(200, json={})
+            self.items[idx] = json.loads(request.content)
+            return httpx.Response(200, json={})
         if path == f"/recipes/{RECIPE['id']}":
             return httpx.Response(200, json=RECIPE)
         if path == "/recipes":
@@ -109,8 +119,13 @@ class FakeMealie:
         if path == "/households/shopping/items/create-bulk":
             items = json.loads(request.content)
             self.posted.append(items)
-            return httpx.Response(201, json={"createdItems": [{"display": str(i.get("quantity"))} for i in items],
-                                             "updatedItems": []})
+            created = []
+            for i in items:
+                c = {**i, "id": str(uuid.uuid4()), "checked": False, "display": str(i.get("quantity")),
+                     "recipeReferences": [{**r, "id": str(uuid.uuid4())} for r in i.get("recipeReferences", [])]}
+                self.items.append(c)
+                created.append(c)
+            return httpx.Response(201, json={"createdItems": created, "updatedItems": []})
         return httpx.Response(404, json={"detail": f"unhandled {path}"})
 
 

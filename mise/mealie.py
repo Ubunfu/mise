@@ -134,3 +134,10 @@ class MealieClient:
     def shopping_items(self) -> list[dict]:
         """Every item on the household's shopping lists, checked or not."""
         return self._all("/households/shopping/items")
+
+    def update_shopping_item(self, item: dict) -> dict:
+        """Save an item as read from Mealie, with changes (v3.31: PUT takes ShoppingListItemUpdate)."""
+        return self._req("PUT", f"/households/shopping/items/{item['id']}", json=item)
+
+    def delete_shopping_item(self, item_id: str) -> None:
+        self._req("DELETE", f"/households/shopping/items/{item_id}")

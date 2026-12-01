@@ -25,6 +25,10 @@ class Settings:
     """PEM file of a certificate (or CA) to trust for Mealie. Safer than turning verification off."""
     poll_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_POLL_SECONDS", "60")))
     """How often to check Mealie for "I Made This" and checked-off list items. 0 turns it off."""
+    trim_lists: bool = field(
+        default_factory=lambda: os.environ.get("MISE_TRIM_LISTS", "true").strip().lower() not in ("false", "0", "no", "off")
+    )
+    """Take what you have enough of off recipes added to a list from Mealie. MISE_TRIM_LISTS=false turns it off."""
     session_cache_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_SESSION_CACHE_SECONDS", "600")))
 
     mqtt_host: str = field(default_factory=lambda: os.environ.get("MQTT_HOST", "").strip())

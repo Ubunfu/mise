@@ -194,7 +194,7 @@ def create_app(
     stock = StockService(db)
     off = off or OpenFoodFacts()
     sessions: dict[str, tuple[float, User]] = {}
-    syncer = Syncer(stock, mealie, interval=settings.poll_seconds or 60)
+    syncer = Syncer(stock, mealie, interval=settings.poll_seconds or 60, trim_lists=settings.trim_lists)
     if start_sync is None:
         start_sync = bool(settings.mealie_token) and settings.poll_seconds > 0
         if not settings.mealie_token:
@@ -546,8 +546,10 @@ def create_app(
         items = shortfall_items(result, stock, list_id)
         if not items:
             return {"added": 0, "updated": 0, "items": [], "message": "Nothing to add; you have everything."}
-        resp = client.add_shopping_items(items) or {}
-        created, updated = resp.get("createdItems", []), resp.get("updatedItems", [])
+        with syncer.lock:  # so the list watcher doesn't trim what Mise just added
+            resp = client.add_shopping_items(items) or {}
+            created, updated = resp.get("createdItems", []), resp.get("updatedItems", [])
+            syncer.mark_added(created + updated)
         names = [line.food_name for line in result.lines if line.status in ("short", "missing") and line.food_id]
         stock.note(user.name, "shortfall", f"Added to the list for {result.name}: {', '.join(names)}")
         return {
