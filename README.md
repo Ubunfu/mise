@@ -9,7 +9,8 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Enough or short, per recipe.** Each ingredient shows have / need / short, scaled to the
   servings you pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”. Ingredients not linked to a
   Mealie food are marked *can't check* instead of guessed.
-- **Shortfall to the shopping list.** One tap adds only what's missing to your Mealie list,
+- **Shortfall to the shopping list.** On a recipe in Mise's Recipes tab, *Add N to shopping
+  list* (shown only when something is short or out) adds only what's missing to your Mealie list,
   rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
   existing line for the same food instead of adding a duplicate.
 - **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
@@ -123,7 +124,7 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
-| `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
+| `MISE_SHOPPING_LIST_ID` | | The list Mise's *Add N to shopping list* button uses. Empty: the household's only list, or each phone asks once. The ID is the part after `/shopping-lists/` in the list's address in Mealie, or see `GET /api/shopping-lists` at `/api/docs`. Trimming watches every list either way |
 | `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
