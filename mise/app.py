@@ -603,10 +603,12 @@ def create_app(
     def barcode_scan(user: UserDep, code: str, body: ScanBody) -> dict:
         """Remember which food this barcode is, and (unless add is false) put it into stock."""
         name = food_name(user, body.food_id)
+        new_food = not stock.settings(body.food_id, name).saved  # checked before remember() saves any units
         barcodes.remember(stock, code, body.food_id, name, body.package_text, user.name)
         event = barcodes.add_scanned(stock, user.name, code, body.food_id, name, body.count) if body.add else None
         result = barcodes.lookup(stock, off, code, [{"id": body.food_id, "name": name}])
-        return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict()}
+        return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict(),
+                "new_food": new_food}
 
     @app.post("/api/sync", **returns(api.SyncResult))
     def sync_now(user: UserDep) -> dict:

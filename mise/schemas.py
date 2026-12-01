@@ -382,6 +382,7 @@ class Scanned(Model):
     barcode: Barcode
     event: Event | None = Field(description="Null when add was false.")
     stock: FoodStock
+    new_food: bool = Field(description="True when the food had no saved settings before this scan, so it still needs setting up.")
 
 
 # ---- sync and activity -----------------------------------------------------------

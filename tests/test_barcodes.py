@@ -216,3 +216,20 @@ def test_rematch_barcode_to_another_food(client, spaghetti, fake, stock):
 def test_barcodes_need_sign_in(client):
     r = client.get(f"/api/barcodes/{CODE}", headers={"Authorization": ""})
     assert r.status_code == 401
+
+
+def test_scan_says_when_the_food_still_needs_setting_up(client, fake, off_fake, stock):
+    # Never set up: the app opens its settings after the scan, and keeps doing so until they're saved.
+    off_fake.products["5000000000011"] = {"product_name": "Flour", "quantity": "2 lb"}
+    body = client.post("/api/barcodes/5000000000011", json={"food_id": FLOUR["id"], "package_text": "2 lb"}).json()
+    assert body["new_food"] is True
+    stock.save_settings(FoodSettings(FLOUR["id"], "Flour", "quantity", "g"), "test")
+    off_fake.products["5000000000012"] = {"product_name": "Flour", "quantity": "5 lb"}
+    body = client.post("/api/barcodes/5000000000012", json={"food_id": FLOUR["id"], "package_text": "5 lb"}).json()
+    assert body["new_food"] is False
+
+    # Already set up before its first barcode: no need to open its settings.
+    stock.save_settings(FoodSettings(EGGS["id"], "Egg", "quantity", "piece"), "test")
+    off_fake.products["5000000000013"] = {"product_name": "Eggs", "quantity": "12 eggs"}
+    body = client.post("/api/barcodes/5000000000013", json={"food_id": EGGS["id"], "package_text": "12"}).json()
+    assert body["new_food"] is False

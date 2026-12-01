@@ -3199,6 +3199,11 @@
           },
           "stock": {
             "$ref": "#/components/schemas/FoodStock"
+          },
+          "new_food": {
+            "type": "boolean",
+            "title": "New Food",
+            "description": "True when the food had no saved settings before this scan, so it still needs setting up."
           }
         },
         "additionalProperties": false,
@@ -3206,7 +3211,8 @@
         "required": [
           "barcode",
           "event",
-          "stock"
+          "stock",
+          "new_food"
         ],
         "title": "Scanned"
       },
