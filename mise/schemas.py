@@ -64,7 +64,7 @@ class Event(Model):
     id: int
     ts: str
     user: str = Field(description="Who made the change; \"Mise\" for automatic ones.")
-    kind: str = Field(description="add, use, set, have, bought, cooked, shortfall, settings or undo.")
+    kind: str = Field(description="add, use, set, have, bought, cooked, shortfall, listed, settings or undo.")
     summary: str
     changes: list[StockChange]
     undoes: int | None = Field(description="For an undo, the event it reversed.")
@@ -295,6 +295,13 @@ class Shortfall(Model):
     updated: int = Field(description="Items Mealie merged into ones already on the list.")
     items: list[str]
     message: str
+
+
+class Listed(Model):
+    added: int
+    updated: int = Field(description="Items Mealie merged into ones already on the list.")
+    items: list[str] = Field(description="Mealie's display text for each item added or merged into.")
+    message: str = Field(description='What went on, for a toast: "Added Egg (1 dozen) to the shopping list".')
 
 
 # ---- cooking and put-away ---------------------------------------------------------

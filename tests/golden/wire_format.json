@@ -150,10 +150,22 @@
   "body": "{\"added\":2,\"updated\":0,\"items\":[\"1\",\"1\"],\"message\":\"Added 2 items to the shopping list\"}"
  },
  {
+  "label": "list food",
+  "request": "POST /api/foods/<id3>/shopping-list",
+  "status": 200,
+  "body": "{\"added\":1,\"updated\":0,\"items\":[\"1\"],\"message\":\"Added Egg (1 dozen) to the shopping list\"}"
+ },
+ {
+  "label": "list ingredient",
+  "request": "POST /api/recipes/test-bread/shopping-list",
+  "status": 200,
+  "body": "{\"added\":1,\"updated\":0,\"items\":[\"4.0\"],\"message\":\"Added Butter (4 tbsp) to the shopping list\"}"
+ },
+ {
   "label": "cooked",
   "request": "POST /api/recipes/test-bread/cooked",
   "status": 200,
-  "body": "{\"event\":{\"id\":13,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"recipe\":\"Test bread\",\"detail\":\"0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"skipped\":[]}"
+  "body": "{\"event\":{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"recipe\":\"Test bread\",\"detail\":\"0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"skipped\":[]}"
  },
  {
   "label": "cooked recent",
@@ -171,7 +183,7 @@
   "label": "put-away confirm",
   "request": "POST /api/put-away",
   "status": 200,
-  "body": "{\"event\":{\"id\":14,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"items\":[{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true}]}"
+  "body": "{\"event\":{\"id\":16,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"items\":[{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true}]}"
  },
  {
   "label": "put-away after",
@@ -195,7 +207,7 @@
   "label": "barcode scan",
   "request": "POST /api/barcodes/5000000000005",
   "status": 200,
-  "body": "{\"barcode\":{\"code\":\"5000000000005\",\"product_name\":\"Plain flour\",\"brand\":\"Mill\",\"quantity_text\":\"2 lb\",\"package_text\":\"\",\"found\":true,\"off_error\":null,\"matched\":true,\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"suggestions\":[],\"unit_name\":\"2 lb bag\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"amount\":907.184,\"amount_text\":\"907 g\"},\"event\":{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":3268.736,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"3.27 kg\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false},\"new_food\":false}"
+  "body": "{\"barcode\":{\"code\":\"5000000000005\",\"product_name\":\"Plain flour\",\"brand\":\"Mill\",\"quantity_text\":\"2 lb\",\"package_text\":\"\",\"found\":true,\"off_error\":null,\"matched\":true,\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"suggestions\":[],\"unit_name\":\"2 lb bag\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"amount\":907.184,\"amount_text\":\"907 g\"},\"event\":{\"id\":17,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},\"stock\":{\"food_id\":\"<id1>\",\"food_name\":\"Flour\",\"tracking\":\"quantity\",\"base_unit\":\"g\",\"quantity\":3268.736,\"have\":true,\"items\":[{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}],\"display\":\"3.27 kg\",\"count_unit\":null,\"count_value\":1.0,\"stepper\":false},\"new_food\":false}"
  },
  {
   "label": "barcode known",
@@ -207,13 +219,13 @@
   "label": "activity",
   "request": "GET /api/activity?limit=5",
   "status": 200,
-  "body": "{\"events\":[{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":14,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":13,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":12,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"shortfall\",\"summary\":\"Added to the list for Test bread: Tomatoes, Butter\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},{\"id\":11,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Moved Flour to Baking\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false}]}"
+  "body": "{\"events\":[{\"id\":17,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Scanned 2 × Mill Plain flour: 1.81 kg Flour\",\"changes\":[{\"row_id\":6,\"before\":null,\"after\":{\"id\":6,\"food_id\":\"<id1>\",\"quantity\":1814.368,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":16,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"bought\",\"summary\":\"Put away: 907 g Flour\",\"changes\":[{\"row_id\":5,\"before\":null,\"after\":{\"id\":5,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":15,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"cooked\",\"summary\":\"Cooked Test bread: 0.14 tbsp Butter, 2 eggs Egg, 3 c Flour\",\"changes\":[{\"row_id\":3,\"before\":{\"id\":3,\"food_id\":\"<id2>\",\"quantity\":2.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null},{\"row_id\":2,\"before\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":11.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":2,\"food_id\":\"<id3>\",\"quantity\":9.0,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}},{\"row_id\":1,\"before\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":907.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":{\"id\":1,\"food_id\":\"<id1>\",\"quantity\":547.184,\"location\":\"pantry\",\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"}}],\"undoes\":null,\"undone_by\":null,\"can_undo\":true},{\"id\":14,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"listed\",\"summary\":\"Added to the list: Butter (4 tbsp)\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},{\"id\":13,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"listed\",\"summary\":\"Added to the list: Egg (1 dozen)\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false}]}"
  },
  {
   "label": "undo",
   "request": "POST /api/activity/10/undo",
   "status": 200,
-  "body": "{\"event\":{\"id\":16,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"undo\",\"summary\":\"Undid: Marked Cumin as on hand\",\"changes\":[{\"row_id\":4,\"before\":{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null}],\"undoes\":10,\"undone_by\":null,\"can_undo\":false}}"
+  "body": "{\"event\":{\"id\":18,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"undo\",\"summary\":\"Undid: Marked Cumin as on hand\",\"changes\":[{\"row_id\":4,\"before\":{\"id\":4,\"food_id\":\"<id5>\",\"quantity\":null,\"location\":null,\"use_by\":null,\"opened\":0,\"created_at\":\"<ts>\"},\"after\":null}],\"undoes\":10,\"undone_by\":null,\"can_undo\":false}}"
  },
  {
   "label": "sync first",
@@ -231,7 +243,7 @@
   "label": "cooked recent after sync",
   "request": "GET /api/cooked/recent",
   "status": 200,
-  "body": "{\"cooked\":[{\"timeline_event_id\":\"made-1\",\"recipe_id\":\"<id7>\",\"recipe_name\":\"Test bread\",\"user\":\"Ryan\",\"event_id\":17,\"detail\":\"2 eggs Egg, 3 c Flour\",\"ts\":\"<ts>\",\"undone_by\":null}]}"
+  "body": "{\"cooked\":[{\"timeline_event_id\":\"made-1\",\"recipe_id\":\"<id7>\",\"recipe_name\":\"Test bread\",\"user\":\"Ryan\",\"event_id\":19,\"detail\":\"2 eggs Egg, 3 c Flour\",\"ts\":\"<ts>\",\"undone_by\":null}]}"
  },
  {
   "label": "sync status",
@@ -261,12 +273,12 @@
   "label": "move",
   "request": "POST /api/foods/<id2>/move",
   "status": 200,
-  "body": "{\"food_id\":\"<id13>\",\"food_name\":\"Unsalted butter\",\"created\":true,\"event\":{\"id\":21,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Changed Butter to Unsalted butter\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
+  "body": "{\"food_id\":\"<id13>\",\"food_name\":\"Unsalted butter\",\"created\":true,\"event\":{\"id\":23,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Changed Butter to Unsalted butter\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
  },
  {
   "label": "remove",
   "request": "DELETE /api/foods/<id3>",
   "status": 200,
-  "body": "{\"event\":{\"id\":22,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Removed Egg from the pantry\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
+  "body": "{\"event\":{\"id\":24,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Removed Egg from the pantry\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
  }
 ]
