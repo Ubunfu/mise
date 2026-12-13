@@ -139,15 +139,20 @@ class Syncer:
         if not self.trim_lists:
             trim.mark_seen(self.stock, items)
             return None
-        text = trim.summary(trim.trim(self.stock, self.mealie, items, self.household_slug))
+        result = trim.trim(self.stock, self.mealie, items, self.household_slug)
+        for flag in result["flagged"]:
+            self.stock.note("Mise", "unit_problem", trim.flag_summary(flag))
+        text = trim.summary(result)
         if text:
             self.stock.note("Mise", "trimmed", text)
+        self._list_changed = bool(text or result["flagged"] or result["resolved"])
         return text
 
     def _lists(self) -> tuple[int, str | None]:
         items = self.mealie.shopping_items()
+        self._list_changed = False
         trimmed = self._trim(items)
-        if trimmed:
+        if self._list_changed:
             items = self.mealie.shopping_items()
         for listener in self.on_shopping_items:
             try:

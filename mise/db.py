@@ -172,6 +172,23 @@ MIGRATIONS: list[str] = [
         amount REAL NOT NULL
     );
     """,
+    """
+    -- Shopping list items Mise couldn't trim because a unit doesn't convert for the food.
+    -- warn: this item's own unit is the problem, and its note carries a warning.
+    -- note: the item's note before the warning; refs: {ref_id: amount seen before}, put
+    -- back once the food's units are fixed so the item gets trimmed after all.
+    CREATE TABLE unit_flag (
+        item_id TEXT PRIMARY KEY,
+        food_id TEXT NOT NULL,
+        food_name TEXT NOT NULL DEFAULT '',
+        unit_name TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        warn INTEGER NOT NULL DEFAULT 0,
+        note TEXT NOT NULL DEFAULT '',
+        refs TEXT NOT NULL DEFAULT '{}',
+        ts TEXT NOT NULL
+    );
+    """,
 ]
 
 

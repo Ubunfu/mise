@@ -182,6 +182,8 @@ html { scroll-padding: 120px 0 100px; }
 .banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 4px 0 10px; }
 .banner .grow { flex: 1; min-width: 0; }
 .banner .sub { color: var(--muted); font-size: .85rem; }
+.banner.alert { border: 2px solid var(--warn); }
+.banner.alert b { color: var(--warn); }
 .list li .amt { margin-top: 6px; }
 .skip { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: .85rem; white-space: nowrap; }
 .skip input { width: auto; }

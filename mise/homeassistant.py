@@ -32,7 +32,7 @@ from .stock import EPS, StockError, StockService
 log = logging.getLogger("mise.homeassistant")
 
 EXPIRING_DAYS = 3
-EVENT_TYPES = ["cooked", "bought", "add", "use", "set", "have", "undo"]
+EVENT_TYPES = ["cooked", "bought", "add", "use", "set", "have", "undo", "unit_problem"]
 HA_USER = "Home Assistant"
 REFRESH_SECONDS = 15 * 60  # re-check use-by dates and names even when nothing changes
 EVENT_MAX_AGE_SECONDS = 10 * 60

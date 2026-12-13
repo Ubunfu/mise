@@ -12,7 +12,9 @@ from mise.mealie import MealieClient
 from mise.stock import FoodSettings
 from mise.sync import Syncer
 
-from .conftest import BUTTER, CAN, CUMIN, CUP, EGGS, FLOUR, RECIPE, SALT, TBSP, TOMATOES, food
+from mise import trim
+
+from .conftest import BUTTER, CAN, CUMIN, CUP, EGGS, FLOUR, RECIPE, SALT, TBSP, TOMATOES, food, pkg
 from .test_phase3 import stocked  # noqa: F401  (fixture)
 
 
@@ -201,6 +203,65 @@ def test_same_food_with_an_unconvertible_part_is_left_alone(stocked, stock, fake
     assert len(left) == 2 and {i["quantity"] for i in left} == {1}
     # And it stays left alone on the next pass.
     assert syncer.run_once()["trimmed"] is None
+
+
+# ---- flagging units that don't convert ----------------------------------------------
+
+
+def test_unconvertible_unit_is_flagged_loudly(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    can = from_recipe(s, 1, CAN)
+    can["note"] = "the big one"
+    fake.items.append(can)
+    syncer.run_once()
+    item = sugars(fake)[0]
+    assert item["quantity"] == 1
+    assert item["note"].startswith("⚠ Mise can't convert can for Sugar") and item["note"].endswith("· the big one")
+    problems = trim.unit_problems(stock)
+    assert [(p["food_name"], p["units"], p["items"]) for p in problems] == [("Sugar", ["can"], 1)]
+    ev = stock.activity(limit=5)
+    flagged = [e for e in ev if e["kind"] == "unit_problem"]
+    assert len(flagged) == 1 and "Sugar" in flagged[0]["summary"] and "can" in flagged[0]["summary"]
+    # Said once, not on every pass.
+    syncer.run_once()
+    assert sum(e["kind"] == "unit_problem" for e in stock.activity(limit=20)) == 1
+
+
+def test_fixing_the_units_clears_the_flag_and_trims(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    fake.items.append(from_recipe(s, 1, CAN))
+    syncer.run_once()
+    assert trim.unit_problems(stock)
+    # Ryan adds "1 can = 2 cups" to sugar's units: 2 cups needed, 1 on hand.
+    stock.save_settings(FoodSettings(s["id"], "Sugar", "quantity", "ml", units=[pkg("can", 2, "cup")]), "Ryan")
+    syncer.run_once()
+    item = sugars(fake)[0]
+    assert item["note"] == ""
+    assert item["quantity"] == 0.5  # 1 cup short of a 2-cup can
+    assert trim.unit_problems(stock) == []
+
+
+def test_group_with_one_bad_unit_warns_only_that_item(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    fake.items += [from_recipe(s, 1, CUP), from_recipe(s, 1, CAN)]
+    syncer.run_once()
+    by_unit = {i["unit"]["name"]: i for i in sugars(fake)}
+    assert by_unit["cup"]["note"] == "" and by_unit["can"]["note"].startswith("⚠")
+    assert trim.unit_problems(stock)[0]["items"] == 2
+    stock.save_settings(FoodSettings(s["id"], "Sugar", "quantity", "ml", units=[pkg("can", 2, "cup")]), "Ryan")
+    syncer.run_once()
+    # 1 cup + 2 cups against 1 cup on hand: one item, 2 cups short.
+    left = sugars(fake)
+    assert len(left) == 1 and left[0]["unit"] == CUP and left[0]["quantity"] == 2 and left[0]["note"] == ""
+
+
+def test_flag_goes_when_the_item_does(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    fake.items.append(from_recipe(s, 1, CAN))
+    syncer.run_once()
+    fake.items.clear()
+    syncer.run_once()
+    assert trim.unit_problems(stock) == []
 
 
 def test_same_food_keeps_what_was_there_before(stocked, stock, fake, syncer):

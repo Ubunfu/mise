@@ -22,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import barcodes, foodtypes, putaway
+from . import barcodes, foodtypes, putaway, trim
 from . import schemas as api
 from .barcodes import OpenFoodFacts
 from .check import ListItem, check_recipe, pantry_item, recipe_items, shortfall_items
@@ -55,7 +55,7 @@ TAGS = {
     "cooked": "Cooking and put-away", "put-away": "Cooking and put-away",
     "barcodes": "Barcodes",
     "activity": "Activity",
-    "sync": "Sync", "hooks": "Sync",
+    "sync": "Sync", "hooks": "Sync", "unit-problems": "Sync",
     "health": "Status", "me": "Status",
 }
 TAG_INFO = [
@@ -493,6 +493,8 @@ def create_app(
         else:
             s.min_amount = body.min_amount
         saved = stock.save_settings(s, user.name)
+        if any(p["food_id"] == food_id for p in trim.unit_problems(stock)):
+            syncer.poke()  # list items waiting on this food's units: check them now
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
     @app.post("/api/foods/{food_id}/add", **returns(api.StockChanged))
@@ -639,6 +641,11 @@ def create_app(
     @app.get("/api/cooked/recent", **returns(api.RecentCooked))
     def cooked_recent(user: UserDep) -> dict:
         return {"cooked": recent_cooked(stock)}
+
+    @app.get("/api/unit-problems", **returns(api.UnitProblems))
+    def unit_problems(user: UserDep) -> dict:
+        """Foods on the shopping list Mise couldn't check because a unit doesn't convert."""
+        return {"problems": trim.unit_problems(stock)}
 
     @app.get("/api/put-away", **returns(api.PutAwayPending))
     def put_away_list(user: UserDep) -> dict:

@@ -198,6 +198,12 @@
   "body": "{\"items\":[{\"item_id\":\"item-eggs\",\"list_id\":\"l1\",\"food_id\":\"<id3>\",\"food_name\":\"Egg\",\"display\":\"eggs\",\"suggested_amount\":null,\"suggested_text\":\"\",\"status\":\"pending\",\"seen_at\":\"<ts>\",\"event_id\":null,\"tracking\":\"quantity\",\"base_unit\":\"piece\",\"count_label\":\"eggs\",\"buy_units\":[\"dozen\"],\"needs_amount\":true}],\"auto_hours\":24}"
  },
  {
+  "label": "unit-problems",
+  "request": "GET /api/unit-problems",
+  "status": 200,
+  "body": "{\"problems\":[]}"
+ },
+ {
   "label": "decode",
   "request": "POST /api/barcodes/decode",
   "status": 200,

@@ -26,7 +26,11 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   put back by hand stays. When one food lands on the list more than once in different units
   (1 cup of sugar for a cake, 2 tbsp for its topping), Mise adds them up, checks the total, and
   leaves a single line with what you're short. If one of them is in a unit Mise can't convert
-  for that food, all of that food's lines are left as Mealie added them. Shopping lists belong to the whole Mealie household, but Mealie only
+  for that food (say a recipe wants a *can* of sugar and sugar has no can size), Mise can't know
+  how much to buy, so it says so loudly: the line in Mealie gets a “⚠ Mise can't convert can for
+  Sugar” note, Mise's Pantry shows a banner with *Fix units*, and Home Assistant gets a
+  `unit_problem` event (see the example automation below). That food's lines stay as Mealie added
+  them until you add the unit; then the warning comes off and they're trimmed within a minute. Shopping lists belong to the whole Mealie household, but Mealie only
   shows the lists the signed-in person created until you tick *Show all* on its Shopping Lists
   page (once per browser).
 - **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
@@ -219,7 +223,7 @@ install in Home Assistant beyond the broker.
 | `sensor.mise_expiring_soon` | Foods with a use-by date in the next 3 days, or already past it |
 | `sensor.mise_shopping_list` | Unchecked items on your Mealie shopping lists (needs `MEALIE_TOKEN`; updates when Mise checks Mealie, every minute) |
 | `sensor.mise_last_change` | The latest change, with `user`, `at` and `event_id` |
-| `event.mise_activity` | Fires on every change. `event_type` is `cooked`, `bought`, `add`, `use`, `set`, `have` or `undo`; also `summary`, `user`, `event_id`, `can_undo` |
+| `event.mise_activity` | Fires on every change. `event_type` is `cooked`, `bought`, `add`, `use`, `set`, `have`, `undo` or `unit_problem` (a shopping list line Mise couldn't check because a unit doesn't convert); also `summary`, `user`, `event_id`, `can_undo` |
 | `button.mise_undo_last_change` | Undoes the latest change that can be undone |
 | `button.mise_sync_with_mealie` | Checks Mealie for “I Made This” and checked-off items now |
 
@@ -280,6 +284,26 @@ actions:
     data:
       topic: mise/command/undo
       payload: "{{ trigger.event.data.action[10:] }}"
+```
+
+**A unit Mise can't convert**, so you fix it before you shop:
+
+```yaml
+alias: Mise – unit to fix
+triggers:
+  - trigger: state
+    entity_id: event.mise_activity
+    not_from: ["unavailable"]
+conditions:
+  - "{{ trigger.to_state.attributes.event_type == 'unit_problem' }}"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: "Pantry: fix a unit"
+      message: "{{ trigger.to_state.attributes.summary }}"
+      data:
+        tag: mise-unit-problem
+        url: https://your-mise-address/   # opens Mise; the Pantry banner has Fix units
 ```
 
 **Morning pantry check:**
