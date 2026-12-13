@@ -182,8 +182,16 @@ async function loadBanners() {
   const box = $("#banners");
   if (!box) return;
   try {
-    const [{ cooked }, { items }] = await Promise.all([api("/api/cooked/recent"), api("/api/put-away")]);
+    const [{ cooked }, { items }, { problems }] = await Promise.all([
+      api("/api/cooked/recent"), api("/api/put-away"), api("/api/unit-problems"),
+    ]);
     const html = [];
+    for (const p of problems) {
+      const units = p.units.map((u) => `“${esc(u)}”`).join(", ");
+      html.push(`<div class="banner card alert"><div class="grow"><b>⚠ ${esc(p.food_name)}: can't convert ${units}</b>
+        <div class="sub">${p.items} shopping list item${p.items === 1 ? "" : "s"} left as Mealie added ${p.items === 1 ? "it" : "them"}, so the amount may be wrong. ${esc(p.reasons.map((r) => r[0].toUpperCase() + r.slice(1)).join(". "))}.</div></div>
+        <button class="small" data-fix="${esc(p.food_id)}">Fix units</button></div>`);
+    }
     if (items.length) {
       const n = items.length;
       html.push(`<div class="banner card"><div class="grow"><b>${n} item${n === 1 ? "" : "s"} to put away</b>
@@ -198,6 +206,7 @@ async function loadBanners() {
     box.innerHTML = html.join("");
     $("#review", box)?.addEventListener("click", () => openPutAway(items));
     box.querySelectorAll("[data-undo]").forEach((b) => b.addEventListener("click", () => undo(b.dataset.undo)));
+    box.querySelectorAll("[data-fix]").forEach((b) => b.addEventListener("click", () => openFood(b.dataset.fix)));
   } catch { box.innerHTML = ""; }
 }
 

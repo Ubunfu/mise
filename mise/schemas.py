@@ -330,6 +330,19 @@ class CookedRecord(Model):
     undone_by: int | None
 
 
+class UnitProblem(Model):
+    food_id: str
+    food_name: str
+    units: list[str] = Field(description="Units on the shopping list that don't convert for this food.")
+    reasons: list[str] = Field(description="What to add to the food's units, one per unit.")
+    items: int = Field(description="Shopping list items left untrimmed until it's fixed.")
+    since: str
+
+
+class UnitProblems(Model):
+    problems: list[UnitProblem]
+
+
 class RecentCooked(Model):
     cooked: list[CookedRecord]
 

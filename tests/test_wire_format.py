@@ -76,6 +76,7 @@ def scenario(client, fake, off_fake, db):
         ("put-away confirm", "POST", "/api/put-away",
          {"items": [{"item_id": "item-flour", "amount_text": "1 bag"}, {"item_id": "item-milk", "skip": True}]}),
         ("put-away after", "GET", "/api/put-away", None),
+        ("unit-problems", "GET", "/api/unit-problems", None),
         ("decode", "POST", "/api/barcodes/decode", photo("5000000000005")),
         ("barcode unknown", "GET", "/api/barcodes/5000000000005", None),
         ("barcode scan", "POST", "/api/barcodes/5000000000005", {"food_id": flour, "count": 2}),

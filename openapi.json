@@ -1103,6 +1103,33 @@
         ]
       }
     },
+    "/api/unit-problems": {
+      "get": {
+        "tags": [
+          "Sync"
+        ],
+        "summary": "Unit Problems",
+        "description": "Foods on the shopping list Mise couldn't check because a unit doesn't convert.",
+        "operationId": "unit_problems_api_unit_problems_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitProblems"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
     "/api/put-away": {
       "get": {
         "tags": [
@@ -4330,6 +4357,71 @@
           "name"
         ],
         "title": "UnitBody"
+      },
+      "UnitProblem": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "food_name": {
+            "type": "string",
+            "title": "Food Name"
+          },
+          "units": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Units",
+            "description": "Units on the shopping list that don't convert for this food."
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "description": "What to add to the food's units, one per unit."
+          },
+          "items": {
+            "type": "integer",
+            "title": "Items",
+            "description": "Shopping list items left untrimmed until it's fixed."
+          },
+          "since": {
+            "type": "string",
+            "title": "Since"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "food_name",
+          "units",
+          "reasons",
+          "items",
+          "since"
+        ],
+        "title": "UnitProblem"
+      },
+      "UnitProblems": {
+        "properties": {
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/UnitProblem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "problems"
+        ],
+        "title": "UnitProblems"
       },
       "UseBody": {
         "properties": {
