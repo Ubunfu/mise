@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: mise
-Version: 0.5.0
+Version: 0.6.0
 Summary: Pantry quantities for Mealie: stock, enough-or-short per recipe, shortfalls to the shopping list.
 Requires-Python: >=3.12
 Description-Content-Type: text/markdown
@@ -25,9 +25,23 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Enough or short, per recipe.** Each ingredient shows have / need / short, scaled to the
   servings you pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”. Ingredients not linked to a
   Mealie food are marked *can't check* instead of guessed.
-- **Shortfall to the shopping list.** One tap adds only what's missing to your Mealie list,
+- **Shortfall to the shopping list.** On a recipe in Mise's Recipes tab, *Add N to shopping
+  list* (shown only when something is short or out) adds only what's missing to your Mealie list,
   rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
   existing line for the same food instead of adding a duplicate.
+- **One food at a time.** The cart button on any pantry row (or *Add 1 box to shopping list*
+  in a food's sheet) puts that food on the list: counted foods as one of their usual size,
+  have/don't foods and staples with no amount. On a recipe, each ingredient's cart button adds
+  the amount the recipe calls for at the servings shown, even if you have it. Both use the same
+  list as the shortfall button, and Mise never trims what you add this way.
+  A cart turns green with a check when that food is already on any of the household's Mealie
+  lists (unchecked, however it got there); tapping it says what's there and offers *Add more*.
+- **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
+  anyone's account, and within a minute Mise takes off what you have enough of and cuts what
+  you're short on to the shortfall. Only what a recipe newly adds is checked, so anything you
+  put back by hand stays. Shopping lists belong to the whole Mealie household, but Mealie only
+  shows the lists the signed-in person created until you tick *Show all* on its Shopping Lists
+  page (once per browser).
 - **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
   recipe's counted ingredients come out of stock right away. The Pantry screen shows what was
   taken, with Undo. Have/out foods (a jar of cumin) aren't used up by one recipe, and staples
@@ -40,9 +54,19 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   how much is in it (“454 g”, “4” sticks, “1 box”), and remembers it as one of the sizes you buy
   that food in. After that the same
   barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
-- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with stock sensors
-  for each counted food, *To put away*, *Running low*, *Use soon* and *Out of* counts, an Activity
-  event for notifications (with Undo from the notification), and Undo / Sync buttons.
+- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with *Low or out*,
+  *To put away*, *Expiring soon* and *Shopping list* sensors (each a count, with the items listed),
+  an Activity event for notifications (with Undo from the notification), and Undo / Sync buttons.
+- **Grouped by food type.** The pantry is split into collapsible sections (Baking, Grains & pasta,
+  Canned & jarred, Spices, Dairy & eggs, Produce…). Mise guesses each food's type from its name
+  (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
+  screen. A *Low / Out* section stays pinned on top, and search opens every section. Store aisles
+  stay in Mealie's food labels.
+- **New, renamed and removed foods.** When Mealie has no food by the name you type, on the scan
+  screen or in the pantry search, *Create* adds it to Mealie's foods. On a food's screen,
+  *Rename or change food* moves its stock, units and barcodes to another Mealie food (made new
+  if needed), and *Remove from pantry* clears it from Mise. Neither renames nor deletes the
+  Mealie food itself, since recipes may use it.
 - **Activity and undo.** Every change records who made it. Undo works even after later changes.
 
 Phone-first web app: add it to your home screen from the browser. No app store.
@@ -123,7 +147,8 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
-| `MISE_SHOPPING_LIST_ID` | | Shopping list for shortfalls. Empty: the only list, or you pick once per phone |
+| `MISE_SHOPPING_LIST_ID` | | The list Mise's *Add N to shopping list* and cart buttons use. Empty: the household's only list, or each phone asks once. The ID is the part after `/shopping-lists/` in the list's address in Mealie, or see `GET /api/shopping-lists` at `/api/docs`. Trimming watches every list either way |
+| `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
 | `MQTT_HOST` | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
@@ -202,15 +227,29 @@ install in Home Assistant beyond the broker.
 
 | Entity | What it is |
 |---|---|
-| `sensor.mise_<food>_stock` | One per counted food, in g, mL or pieces. Attributes: `display` (“6.5 sticks”), `package`, `running_low`, `use_by` |
-| `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen; `items` lists them |
-| `sensor.mise_running_low` | Counted foods below their *Running low below* amount (set it in the food's settings); `foods` lists them |
-| `sensor.mise_use_soon` | Foods with a use-by date in the next 3 days; `details` has the dates |
-| `sensor.mise_out_of` | Foods Mise tracks that you have none of |
+| `sensor.mise_low_or_out` | Foods in the pantry's **Low / Out** section: out, or below their *Running low below* amount. Staples never count |
+| `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen |
+| `sensor.mise_expiring_soon` | Foods with a use-by date in the next 3 days, or already past it |
+| `sensor.mise_shopping_list` | Unchecked items on your Mealie shopping lists (needs `MEALIE_TOKEN`; updates when Mise checks Mealie, every minute) |
 | `sensor.mise_last_change` | The latest change, with `user`, `at` and `event_id` |
 | `event.mise_activity` | Fires on every change. `event_type` is `cooked`, `bought`, `add`, `use`, `set`, `have` or `undo`; also `summary`, `user`, `event_id`, `can_undo` |
 | `button.mise_undo_last_change` | Undoes the latest change that can be undone |
 | `button.mise_sync_with_mealie` | Checks Mealie for “I Made This” and checked-off items now |
+
+Each of the four list sensors has the count as its state and these attributes:
+
+- `names`: just the names, in order, for a quick list (`state_attr('sensor.mise_low_or_out', 'names')`).
+- `items`: one entry per item with details:
+  - Low or out: `food`, `status` (`out` or `low`), `have` (“1.5 sticks”), and `low_below` for low foods. Out foods come first. Also `out` and `low` counts.
+  - To put away: `food`, `amount` (what Mise will put in, “2 lb bag”) and `from_list` (the shopping list line).
+  - Expiring soon: `food`, `use_by`, `days_left` (negative once past) and `have`, soonest first. Also `expired`.
+  - Shopping list: `item` (“2 cups milk”), `list` and `label`, in list order.
+- `more`: a very long list is cut to keep within Home Assistant's 16 KB attribute limit, and this
+  says how many were left off. The count always includes them.
+
+Earlier versions had a stock sensor per food plus *Running low*, *Use soon* and *Out of*. Mise
+removes those from Home Assistant on its first connect after the upgrade; update any automations
+or cards that used them.
 
 To undo a specific change, publish its `event_id` to `mise/command/undo`. Changes made from
 Home Assistant show as “Home Assistant” in Mise's Activity.
@@ -264,15 +303,15 @@ triggers:
   - trigger: time
     at: "08:00:00"
 conditions:
-  - "{{ states('sensor.mise_running_low') | int(0) + states('sensor.mise_use_soon') | int(0) > 0 }}"
+  - "{{ states('sensor.mise_low_or_out') | int(0) + states('sensor.mise_expiring_soon') | int(0) > 0 }}"
 actions:
   - action: notify.mobile_app_your_phone
     data:
       title: Pantry
       message: >-
-        {% set low = state_attr('sensor.mise_running_low', 'foods') or [] %}
-        {% set soon = state_attr('sensor.mise_use_soon', 'foods') or [] %}
-        {% if low %}Running low: {{ low | join(', ') }}. {% endif %}
+        {% set low = state_attr('sensor.mise_low_or_out', 'names') or [] %}
+        {% set soon = state_attr('sensor.mise_expiring_soon', 'names') or [] %}
+        {% if low %}Low or out: {{ low | join(', ') }}. {% endif %}
         {% if soon %}Use soon: {{ soon | join(', ') }}.{% endif %}
 ```
 
@@ -293,6 +332,78 @@ actions:
         {{ states('sensor.mise_to_put_away') }} items from the shopping trip are waiting to be
         put away. Anything left goes in with its usual size after a day.
 ```
+
+### Example dashboard card
+
+Edit a dashboard → Add card → Manual, and paste:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: glance
+    entities:
+      - entity: sensor.mise_low_or_out
+        name: Low / out
+      - entity: sensor.mise_to_put_away
+        name: Put away
+      - entity: sensor.mise_expiring_soon
+        name: Expiring
+      - entity: sensor.mise_shopping_list
+        name: To buy
+  - type: markdown
+    title: Pantry
+    content: |
+      {% set e = 'sensor.mise_low_or_out' %}
+      **Low or out ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}: {{ 'out' if i.status == 'out' else i.have ~ ' (low below ' ~ i.low_below ~ ')' }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_expiring_soon' %}
+      **Expiring soon ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}: {{ 'expired ' ~ (-i.days_left) ~ ' d ago' if i.days_left < 0 else 'today' if i.days_left == 0 else 'in ' ~ i.days_left ~ ' d' }} ({{ i.use_by }})
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_to_put_away' %}
+      **To put away ({{ states(e) }})**
+      {%- for i in state_attr(e, 'items') or [] %}
+      - {{ i.food }}{{ ': ' ~ i.amount if i.amount }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% set e = 'sensor.mise_shopping_list' %}
+      **Shopping list ({{ states(e) }})**
+      {%- for n in state_attr(e, 'names') or [] %}
+      - {{ n }}
+      {%- else %}
+      - Nothing
+      {%- endfor %}
+
+      {% if state_attr(e, 'more') %}_…and {{ state_attr(e, 'more') }} more_{% endif %}
+```
+
+## API
+
+Mise's HTTP API (the same one the web app uses) is described by an OpenAPI 3.1 spec:
+
+- **Explorer:** open `http://<mise-address>:9925/api` (redirects to `/api/docs`). Click
+  **Authorize** and paste your Mealie API token to try calls. They act on your real pantry.
+- **Spec:** `/api/openapi.json` on a running Mise, and [`openapi.json`](openapi.json) in this repo.
+
+The spec is generated by FastAPI from the routes and request models in `mise/app.py` and the
+response models in `mise/schemas.py`. The copy in the repo is checked by a test, so after changing an
+endpoint run `python -m mise.openapi` and commit the updated `openapi.json`. The response models only
+describe what the routes send; they don't reshape it. Tests check every response against them, and
+compare each endpoint's JSON with a recording in `tests/golden/wire_format.json`, so the phone app and
+Home Assistant see the same bytes whatever the spec says. If you change a payload on purpose, update
+the model and re-record with `MISE_RECORD_WIRE=1 pytest tests/test_wire_format.py`. Swagger UI is served from `mise/static/swagger-ui/` rather than a CDN,
+so the explorer works on the LAN without internet; `scripts/update-swagger-ui.sh <version>` updates it.
 
 ## Development
 

@@ -9,9 +9,10 @@ from fastapi.testclient import TestClient
 from mise.app import create_app
 from mise.config import Settings
 from mise.mealie import MealieClient
+from mise.stock import FoodSettings
 from mise.sync import Syncer
 
-from .conftest import BUTTER, CAN, CUMIN, CUP, EGGS, FLOUR, RECIPE, SALT, TBSP, TOMATOES
+from .conftest import BUTTER, CAN, CUMIN, CUP, EGGS, FLOUR, RECIPE, SALT, TBSP, TOMATOES, food
 from .test_phase3 import stocked  # noqa: F401  (fixture)
 
 
@@ -147,3 +148,66 @@ def test_mise_shortfall_is_not_trimmed(stocked, fake, stock, mealie):
     assert eggs and eggs[0]["quantity"] == 1
     watcher.run_once()
     assert eggs[0] in fake.items
+
+
+# ---- one food on several items --------------------------------------------------
+
+def sugar(stock, cups_on_hand):
+    s = food("Sugar")
+    stock.save_settings(FoodSettings(s["id"], "Sugar", "quantity", "ml"), "Ryan")
+    if cups_on_hand:
+        stock.add(s["id"], cups_on_hand * 236.588, "Ryan")
+    return s
+
+
+def sugars(fake):
+    return [i for i in fake.items if i["food"]["name"] == "Sugar"]
+
+
+def test_same_food_in_two_units_is_checked_together(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    # 1 cup for the cake and 2 tbsp for the topping: each fits in 1 cup, together they don't.
+    fake.items += [from_recipe(s, 1, CUP), from_recipe(s, 2, TBSP)]
+    result = syncer.run_once()
+    left = sugars(fake)
+    assert len(left) == 1
+    assert left[0]["unit"] == CUP
+    assert left[0]["quantity"] == 0.25  # 2 tbsp = 1/8 cup, rounded up the way you'd write it
+    r = left[0]["recipeReferences"][0]
+    assert r["recipeQuantity"] * r["recipeScale"] == 0.25
+    assert "Combined" in result["trimmed"] and "Sugar" in result["trimmed"]
+
+
+def test_same_food_in_two_units_all_covered(stocked, stock, fake, syncer):
+    s = sugar(stock, 2)
+    fake.items += [from_recipe(s, 1, CUP), from_recipe(s, 2, TBSP)]
+    syncer.run_once()
+    assert sugars(fake) == []
+
+
+def test_same_food_none_on_hand_becomes_one_item(stocked, stock, fake, syncer):
+    s = sugar(stock, 0)
+    fake.items += [from_recipe(s, 1, CUP), from_recipe(s, 4, TBSP)]
+    syncer.run_once()
+    left = sugars(fake)
+    assert len(left) == 1 and left[0]["quantity"] == 1.5 and left[0]["unit"] == CUP
+
+
+def test_same_food_with_an_unconvertible_part_is_left_alone(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    fake.items += [from_recipe(s, 1, CUP), from_recipe(s, 1, CAN)]
+    syncer.run_once()
+    left = sugars(fake)
+    assert len(left) == 2 and {i["quantity"] for i in left} == {1}
+    # And it stays left alone on the next pass.
+    assert syncer.run_once()["trimmed"] is None
+
+
+def test_same_food_keeps_what_was_there_before(stocked, stock, fake, syncer):
+    s = sugar(stock, 1)
+    tbsp = from_recipe(s, 2, TBSP, extra=3)  # 3 tbsp already on the list by hand
+    fake.items += [from_recipe(s, 1, CUP), tbsp]
+    syncer.run_once()
+    left = {i["unit"]["name"]: i for i in sugars(fake)}
+    assert left["tablespoon"]["quantity"] == 3 and left["tablespoon"]["recipeReferences"] == []
+    assert left["cup"]["quantity"] == 0.25

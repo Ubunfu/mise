@@ -23,7 +23,10 @@ foods, units and the shopping list; Mise adds how much of each food you actually
 - **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
   anyone's account, and within a minute Mise takes off what you have enough of and cuts what
   you're short on to the shortfall. Only what a recipe newly adds is checked, so anything you
-  put back by hand stays. Shopping lists belong to the whole Mealie household, but Mealie only
+  put back by hand stays. When one food lands on the list more than once in different units
+  (1 cup of sugar for a cake, 2 tbsp for its topping), Mise adds them up, checks the total, and
+  leaves a single line with what you're short. If one of them is in a unit Mise can't convert
+  for that food, all of that food's lines are left as Mealie added them. Shopping lists belong to the whole Mealie household, but Mealie only
   shows the lists the signed-in person created until you tick *Show all* on its Shopping Lists
   page (once per browser).
 - **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
