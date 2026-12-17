@@ -51,6 +51,7 @@ def scenario(client, fake, off_fake, db):
          {"tracking": "quantity", "units": [{"name": "dozen", "amount": 12, "of": "egg", "buy": True,
                                              "default_buy": True}, {"name": "egg"}], "count_unit": "egg"}),
         ("salt staple", "PUT", f"/api/foods/{SALT['id']}/settings", {"tracking": "staple"}),
+        ("cumin only when needed", "PUT", f"/api/foods/{CUMIN['id']}/keep-stocked", {"keep_stocked": False}),
         ("add flour", "POST", f"/api/foods/{flour}/add", {"location": "pantry"}),
         ("add eggs", "POST", f"/api/foods/{eggs}/add", {"amount_text": "1 dozen"}),
         ("add butter", "POST", f"/api/foods/{butter}/add", {"amount": 2}),

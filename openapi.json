@@ -504,6 +504,64 @@
         }
       }
     },
+    "/api/foods/{food_id}/keep-stocked": {
+      "put": {
+        "tags": [
+          "Pantry"
+        ],
+        "summary": "Set Keep Stocked",
+        "description": "Keep it stocked, or only when a recipe needs it. The second leaves Low / Out and Home Assistant.",
+        "operationId": "set_keep_stocked_api_foods__food_id__keep_stocked_put",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "food_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Food Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepStockedBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsAndStock"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/foods/{food_id}/add": {
       "post": {
         "tags": [
@@ -2393,6 +2451,19 @@
         ],
         "title": "HomeAssistantStatus"
       },
+      "KeepStockedBody": {
+        "properties": {
+          "keep_stocked": {
+            "type": "boolean",
+            "title": "Keep Stocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "keep_stocked"
+        ],
+        "title": "KeepStockedBody"
+      },
       "ListFoodBody": {
         "properties": {
           "shopping_list_id": {
@@ -2855,6 +2926,11 @@
               "out"
             ],
             "title": "Status"
+          },
+          "keep_stocked": {
+            "type": "boolean",
+            "title": "Keep Stocked",
+            "description": "False: only when a recipe needs it, so it stays out of Low / Out."
           }
         },
         "additionalProperties": false,
@@ -2876,7 +2952,8 @@
           "package_amount",
           "food_type",
           "food_type_picked",
-          "status"
+          "status",
+          "keep_stocked"
         ],
         "title": "PantryFood"
       },
@@ -3627,6 +3704,11 @@
             "title": "Min Amount",
             "description": "Running low below this, in the base unit."
           },
+          "keep_stocked": {
+            "type": "boolean",
+            "title": "Keep Stocked",
+            "description": "False: only when a recipe needs it. Never low or out on its own; recipes still flag it short."
+          },
           "saved": {
             "type": "boolean",
             "title": "Saved",
@@ -3720,6 +3802,7 @@
           "units",
           "count_unit",
           "min_amount",
+          "keep_stocked",
           "saved",
           "effective_grams_per_cup",
           "effective_grams_per_piece",
@@ -3858,6 +3941,17 @@
               }
             ],
             "title": "Min Text"
+          },
+          "keep_stocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keep Stocked"
           }
         },
         "type": "object",

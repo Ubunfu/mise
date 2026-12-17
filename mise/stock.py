@@ -53,6 +53,8 @@ class FoodSettings:
     count_unit: str | None = None
     """What stock is shown and counted in ("stick"); None shows the base unit."""
     min_amount: float | None = None
+    keep_stocked: bool = True
+    """False: "only when a recipe needs it". Never low or out on its own, only short on recipes."""
     saved: bool = False
     """False when nothing is stored yet and these are defaults."""
 
@@ -231,6 +233,7 @@ class StockService:
             units=units,
             count_unit=r["count_unit"],
             min_amount=r["min_amount"],
+            keep_stocked=bool(r["keep_stocked"]),
             saved=True,
         )
 
@@ -253,16 +256,17 @@ class StockService:
             conn.execute(
                 """
                 INSERT INTO food_settings (food_id, food_name, tracking, base_unit, grams_per_cup,
-                    grams_per_piece, count_unit, min_amount, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+                    grams_per_piece, count_unit, min_amount, keep_stocked, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
                 ON CONFLICT (food_id) DO UPDATE SET
                     food_name = excluded.food_name, tracking = excluded.tracking,
                     base_unit = excluded.base_unit, grams_per_cup = excluded.grams_per_cup,
                     grams_per_piece = excluded.grams_per_piece, count_unit = excluded.count_unit,
-                    min_amount = excluded.min_amount, updated_at = excluded.updated_at
+                    min_amount = excluded.min_amount, keep_stocked = excluded.keep_stocked,
+                    updated_at = excluded.updated_at
                 """,
                 (s.food_id, s.food_name, s.tracking, s.base_unit, s.grams_per_cup, s.grams_per_piece,
-                 s.count_unit, s.min_amount),
+                 s.count_unit, s.min_amount, int(s.keep_stocked)),
             )
             conn.execute("DELETE FROM food_unit WHERE food_id = ?", (s.food_id,))
             conn.executemany(
@@ -318,6 +322,22 @@ class StockService:
         s.tracking = "quantity"
         s.food_name = s.food_name or food_name
         return self.save_settings(s, user)
+
+    def set_keep_stocked(self, food_id: str, food_name: str, keep: bool, user: str) -> FoodSettings:
+        """Keep a food stocked, or want it only when a recipe needs it. Touches nothing else."""
+        with self.db.tx() as conn:
+            conn.execute(
+                """
+                INSERT INTO food_settings (food_id, food_name, keep_stocked) VALUES (?, ?, ?)
+                ON CONFLICT (food_id) DO UPDATE SET keep_stocked = excluded.keep_stocked,
+                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                """,
+                (food_id, food_name, int(keep)),
+            )
+            name = food_name or food_id
+            what = "keep stocked" if keep else "only when a recipe needs it"
+            self._log(conn, user, "settings", f"{name}: {what}", [])
+        return self.settings(food_id, food_name)
 
     # ---- food types --------------------------------------------------------
 

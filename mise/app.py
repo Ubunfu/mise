@@ -126,6 +126,13 @@ class SettingsBody(BaseModel):
     min_amount: float | None = None
     min_text: str | None = None
     """Running low below this, typed: "1 lb", "6". Home Assistant's low-stock sensor uses it."""
+    keep_stocked: bool | None = None
+    """False: only when a recipe needs it (never in Low / Out). Left out, the saved choice stays."""
+
+
+class KeepStockedBody(BaseModel):
+    keep_stocked: bool
+    """True: keep it stocked (shows in Low / Out). False: only when a recipe needs it."""
 
 
 class FoodTypeBody(BaseModel):
@@ -371,6 +378,7 @@ def create_app(
             d["food_type"] = picked.get(fid) or foodtypes.guess(d["food_name"])
             d["food_type_picked"] = fid in picked
             d["status"] = _status(d, s)
+            d["keep_stocked"] = s.keep_stocked
             out.append(d)
         if q:
             ql = q.lower()
@@ -472,6 +480,7 @@ def create_app(
             grams_per_piece=body.grams_per_piece,
             units=units,
             count_unit=count_unit,
+            keep_stocked=current.keep_stocked if body.keep_stocked is None else body.keep_stocked,
         )
         if body.package_text:
             # The old single "usual package": becomes the default buy unit.
@@ -495,6 +504,13 @@ def create_app(
         saved = stock.save_settings(s, user.name)
         if any(p["food_id"] == food_id for p in trim.unit_problems(stock)):
             syncer.poke()  # list items waiting on this food's units: check them now
+        return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
+
+    @app.put("/api/foods/{food_id}/keep-stocked", **returns(api.SettingsAndStock))
+    def set_keep_stocked(user: UserDep, food_id: str, body: KeepStockedBody) -> dict:
+        """Keep it stocked, or only when a recipe needs it. The second leaves Low / Out and Home Assistant."""
+        name = food_name(user, food_id)
+        saved = stock.set_keep_stocked(food_id, name, body.keep_stocked, user.name)
         return {"settings": saved.to_dict(), "stock": stock.food_stock(food_id, name).to_dict()}
 
     @app.post("/api/foods/{food_id}/add", **returns(api.StockChanged))
