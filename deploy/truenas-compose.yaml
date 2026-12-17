@@ -21,7 +21,7 @@ services:
       # MQTT_PASSWORD: "change-me"
       TZ: "America/New_York"                     # CHANGE ME
     volumes:
-      - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db, owned by 568:568 (see README)
+      - /mnt/tank/apps/mise:/data                # CHANGE ME: dataset for mise.db, made with the Apps preset (see README)
 
 # The "Web UI" button in TrueNAS. This is read only when the app is first installed:
 # adding it later with Edit does nothing, so delete and reinstall the app (mise.db lives

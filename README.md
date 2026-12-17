@@ -216,12 +216,11 @@ work too.
 TrueNAS SCALE runs the same Compose setup through **Install via YAML**. These steps add the
 TrueNAS-specific parts to the Docker Compose steps above.
 
-1. **Make a dataset for the database**, e.g. `tank/apps/mise`, and give it to the `apps` user
-   (ID 568), which Mise runs as. In System → Shell:
-
-   ```sh
-   sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise
-   ```
+1. **Make a dataset for the database**, e.g. `tank/apps/mise`. In Datasets, select the parent
+   dataset → **Add Dataset**, name it `mise`, set **Dataset Preset** to **Apps**, and save. The
+   Apps preset gives the `apps` group (ID 568), which Mise runs as, write access. If you use an
+   existing dataset instead, select it → Permissions → **Edit** and give the `apps` user or group
+   write access there.
 
 2. **Install it.** Apps → Discover Apps → ⋮ → **Install via YAML**, paste this (also in
    [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)), and fill in the `CHANGE ME`
@@ -267,7 +266,7 @@ newest image. **Backups:** include the dataset in the same job that backs up Mea
 **Changing settings:** Apps → mise → Edit.
 
 If the app keeps restarting, read its log from System → Shell, which still works after the
-container stops: `sudo docker logs --tail 50 mise`. The usual cause is the dataset's owner (step 1).
+container stops: `sudo docker logs --tail 50 mise`. The usual cause is the dataset's permissions (step 1).
 
 ### Configuration
 
