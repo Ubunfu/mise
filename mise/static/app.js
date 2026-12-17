@@ -1023,7 +1023,7 @@ async function openFood(foodId, { fresh = false } = {}) {
 
 function keepHint(keep) {
   return keep ? "Shows in Low / Out when it runs out (or runs low)."
-    : "Stays out of the Low / Out list, even when it runs out. Recipes that need it still show it as short, and can put it on the shopping list.";
+    : "Stays out of the Low / Out list, even when it runs out.";
 }
 
 // Rename a pantry food. Mealie foods are shared with recipes, so this doesn't rename the
