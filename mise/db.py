@@ -189,6 +189,11 @@ MIGRATIONS: list[str] = [
         ts TEXT NOT NULL
     );
     """,
+    """
+    -- 0: only when a recipe needs it. Such foods never show as low or out on their own;
+    -- recipes still flag them short. Every food starts out kept stocked.
+    ALTER TABLE food_settings ADD COLUMN keep_stocked INTEGER NOT NULL DEFAULT 1;
+    """,
 ]
 
 

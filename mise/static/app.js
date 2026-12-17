@@ -662,6 +662,13 @@ async function loadFoods(q) {
         loadFoods($("#q")?.value.trim() || "");
       }),
     );
+    box.querySelectorAll("[data-unstock]").forEach((el) =>
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const f = foods.find((x) => x.food_id === el.dataset.unstock);
+        setKeepStocked(el.dataset.unstock, f?.food_name || "This food", false);
+      }),
+    );
     box.querySelectorAll("[data-list-food]").forEach((el) =>
       el.addEventListener("click", (e) => { e.stopPropagation(); listFood(el.dataset.listFood, el); }),
     );
@@ -690,11 +697,12 @@ function groupsHtml(foods, types, q) {
   const section = (key, title, list, cls = "") => `
     <details class="group ${cls}" data-group="${esc(key)}" ${closed.has(key) ? "" : "open"}>
       <summary><span class="gname">${esc(title)}</span><span class="count">${list.length}</span></summary>
-      <ul class="list card">${list.map(foodRow).join("")}</ul>
+      <ul class="list card">${list.map((f) => foodRow(f, key === LOW_OUT)).join("")}</ul>
     </details>`;
   const html = [];
   // Low / Out stays pinned on top; those foods also stay in their own section.
-  const urgent = q ? [] : foods.filter((f) => f.status === "low" || f.status === "out")
+  // Foods wanted only when a recipe needs them never show here.
+  const urgent = q ? [] : foods.filter((f) => f.keep_stocked !== false && (f.status === "low" || f.status === "out"))
     .sort((a, b) => (a.status === b.status ? 0 : a.status === "out" ? -1 : 1));
   if (urgent.length) html.push(section(LOW_OUT, "Low / Out", urgent, "urgent"));
   const byType = {};
@@ -710,11 +718,15 @@ function groupsHtml(foods, types, q) {
   return html.join("");
 }
 
-function foodRow(f) {
-  const sub = f.status === "low" ? "running low" : f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
+// A food that's low or out but only wanted when a recipe needs it: shown quietly, not in red.
+const idle = (f) => f.keep_stocked === false && (f.status === "low" || f.status === "out");
+
+function foodRow(f, urgent = false) {
+  const sub = idle(f) ? "don’t restock" : f.status === "low" ? "running low" :
+    f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
     f.source === "mealie" ? "from Mealie’s on-hand" : "";
   let right;
-  const qcls = f.status === "low" ? "qty low" : f.status === "out" ? "qty out" : "qty";
+  const qcls = idle(f) ? "qty idle" : f.status === "low" ? "qty low" : f.status === "out" ? "qty out" : "qty";
   if (f.tracking === "quantity" && f.stepper) {
     right = `<div class="stepper"><button class="icon" data-step="${f.food_id}:-" aria-label="One less">−</button>
       <span class="${qcls}">${esc(f.display)}</span>
@@ -722,12 +734,28 @@ function foodRow(f) {
   } else if (f.tracking === "quantity") {
     right = `<span class="${qcls}">${esc(f.display)}</span>`;
   } else if (f.tracking === "presence") {
-    right = `<button class="pill ${f.have ? "have" : "out"}" data-toggle="${f.food_id}:${f.have ? 1 : 0}">${f.have ? "Have" : "Out"}</button>`;
+    right = `<button class="pill ${f.have ? "have" : idle(f) ? "idle" : "out"}" data-toggle="${f.food_id}:${f.have ? 1 : 0}">${f.have ? "Have" : "Out"}</button>`;
   } else {
     right = `<span class="pill staple">Staple</span>`;
   }
+  const skip = urgent ? `<button class="icon unstock" data-unstock="${f.food_id}" aria-label="Don’t restock ${esc(f.food_name)}"
+    title="Don’t restock">${UNSTOCK}</button>` : "";
   return `<li><button class="row" data-food="${f.food_id}"><div class="name">${esc(f.food_name)}</div>
-    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
+    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${skip}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
+}
+
+// Bell with a line through it: stop nagging about this food.
+const UNSTOCK = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 3.6A6 6 0 0 1 18 8.5c0 3.4.8 5.6 1.6 7M6.2 6.6C6.1 7.2 6 7.8 6 8.5c0 4.8-1.8 7.5-2.5 8.5H17"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/><path d="M3 3l18 18"/></svg>`;
+
+// "Restock" or "Don't restock" (only when a recipe needs it), with a way back.
+async function setKeepStocked(foodId, name, keep, { undoable = true } = {}) {
+  try {
+    await api(`/api/foods/${foodId}/keep-stocked`, { method: "PUT", body: { keep_stocked: keep } });
+    toast(keep ? `${name}: restock` : `${name}: don’t restock. It won’t show in Low / Out.`, null,
+      undoable ? { label: "Undo", run: () => setKeepStocked(foodId, name, !keep, { undoable: false }) } : null);
+    if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
+    return true;
+  } catch (err) { toast(err.message); return false; }
 }
 
 // "Add 1 dozen to shopping list": what the pantry's cart button puts on.
@@ -798,6 +826,12 @@ async function openFood(foodId, { fresh = false } = {}) {
       ? `You picked this. <button class="link" id="guessType">Let Mise guess instead</button>`
       : "Mise's guess from the name. Pick another to change it."}</div>
 
+    <div id="stockedBox" ${s.tracking === "staple" ? "hidden" : ""}>
+      <div class="section-title">When it runs out</div>
+      ${seg("keep", [["1", "Restock"], ["0", "Don’t restock"]], s.keep_stocked === false ? "0" : "1")}
+      <p class="muted small-print" id="keepHint">${keepHint(s.keep_stocked !== false)}</p>
+    </div>
+
     <div class="section-title">How Mise tracks it</div>
     ${seg("tracking", [["quantity", "Count it"], ["presence", "Have / don't"], ["staple", "Staple"]], s.tracking)}
     <div id="qtyfields" ${s.tracking === "quantity" ? "" : "hidden"}>
@@ -851,11 +885,23 @@ async function openFood(foodId, { fresh = false } = {}) {
     drawUnits();
 
     el.querySelectorAll("[data-seg]").forEach((g) =>
-      g.addEventListener("click", (e) => {
+      g.addEventListener("click", async (e) => {
         const b = e.target.closest("button"); if (!b) return;
+        if (g.dataset.seg === "keep") {
+          // Saved right away: it isn't part of Save settings.
+          const keep = b.dataset.v === "1";
+          if (keep === (s.keep_stocked !== false)) return;
+          if (await setKeepStocked(foodId, st.food_name, keep, { undoable: false })) {
+            s.keep_stocked = keep;
+            g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+            $("#keepHint", el).textContent = keepHint(keep);
+          }
+          return;
+        }
         picks[g.dataset.seg] = b.dataset.v;
         g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
         $("#qtyfields", el).hidden = picks.tracking !== "quantity";
+        $("#stockedBox", el).hidden = picks.tracking === "staple";
         if (picks.tracking === "quantity" && !form.units.length && s.starter) {
           form.units = s.starter.units.map((u) => ({ ...u }));
           form.count = s.starter.count_unit;
@@ -973,6 +1019,11 @@ async function openFood(foodId, { fresh = false } = {}) {
       } catch (err) { toast(err.message); }
     });
   });
+}
+
+function keepHint(keep) {
+  return keep ? "Shows in Low / Out when it runs out (or runs low)."
+    : "Stays out of the Low / Out list, even when it runs out.";
 }
 
 // Rename a pantry food. Mealie foods are shared with recipes, so this doesn't rename the

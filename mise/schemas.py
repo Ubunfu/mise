@@ -125,6 +125,8 @@ class Settings(Model):
     units: list[SavedUnit]
     count_unit: str | None
     min_amount: float | None = Field(description="Running low below this, in the base unit.")
+    keep_stocked: bool = Field(
+        description="False: only when a recipe needs it. Never low or out on its own; recipes still flag it short.")
     saved: bool = Field(description="False when nothing is stored yet and these are defaults.")
     effective_grams_per_cup: float | None = Field(description="grams_per_cup, or Mise's default for the food.")
     effective_grams_per_piece: float | None
@@ -176,6 +178,7 @@ class PantryFood(FoodStock):
     food_type: str
     food_type_picked: bool = Field(description="False when food_type is Mise's guess from the name.")
     status: Literal["ok", "low", "out"]
+    keep_stocked: bool = Field(description="False: only when a recipe needs it, so it stays out of Low / Out.")
 
 
 class Pantry(Model):

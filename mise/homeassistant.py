@@ -366,7 +366,9 @@ class HomeAssistantBridge:
                 if days <= EXPIRING_DAYS:
                     expiring.append({"food": name, "use_by": dated[0], "days_left": days, "have": fs.display})
             # Same rule as the pantry's Low / Out section.
-            if not fs.have:
+            if not s.keep_stocked:
+                pass  # only when a recipe needs it: never low or out on its own
+            elif not fs.have:
                 low_or_out.append({"food": name, "status": "out", "have": fs.display})
             elif s.tracking == "quantity" and s.min_amount and (fs.quantity or 0) < s.min_amount - EPS:
                 low_or_out.append({"food": name, "status": "low", "have": fs.display, "low_below": s.fmt(s.min_amount)})
