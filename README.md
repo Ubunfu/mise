@@ -18,7 +18,7 @@ There's nothing to install from an app store.
 
 ## What it does
 
-- **Keeps count of the foods that matter.** Track amounts for the 20–30 foods you cook with most
+- **Keeps count of the foods that matter.** Track amounts for the foods you cook with most
   (flour, eggs, rice), in the units you buy and cook with. Everything else is simply *have* or
   *out*, and staples like salt and oil are always assumed on hand.
 - **Checks a recipe.** Each ingredient shows have / need / short, scaled to the servings you
