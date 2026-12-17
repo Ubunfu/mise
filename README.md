@@ -272,23 +272,24 @@ container stops: `sudo docker logs --tail 50 mise`. The usual cause is the datas
 
 Set these under `environment:` in the Compose file.
 
-| Variable | Default | |
-|---|---|---|
-| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api`. Must be reachable from inside the container (see above) |
-| `MEALIE_TOKEN` | | Mise's own Mealie API token, for background checks |
-| `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
-| `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
-| `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
-| `MISE_SHOPPING_LIST_ID` | | The list Mise's shopping list buttons add to. Empty: the household's only list, or each device asks once. See [below](#choosing-the-shopping-list) |
-| `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
-| `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
-| `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
-| `MQTT_HOST` | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
-| `MQTT_PORT` | `1883` | |
-| `MQTT_USERNAME`, `MQTT_PASSWORD` | | Broker login |
-| `MQTT_TLS` | `false` | `true` for a broker that only accepts TLS (usually port 8883) |
-| `MQTT_DISCOVERY_PREFIX` | `homeassistant` | Home Assistant's discovery prefix; only change it if you changed it there |
-| `MQTT_TOPIC` | `mise` | Where Mise publishes; entity ids start with this |
+| Variable | Required? | Default | |
+|---|---|---|---|
+| `MEALIE_URL` | **Required** | `http://mealie:9000` | Mealie's base URL, without `/api`. Must be reachable from inside the container (see above). You can leave it out only if Mealie runs in the same Compose file as a service named `mealie` on port 9000 |
+| `MEALIE_TOKEN` | **Required** | | Mise's own Mealie API token, for background checks. Mise starts without it, but then nothing updates automatically (“I Made This”, checked-off items, shopping list trimming, the Home Assistant shopping list sensor) |
+| `MEALIE_VERIFY_TLS` | Optional | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
+| `MEALIE_CA_FILE` | Optional | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
+| `MISE_DB_PATH` | Optional | `/data/mise.db` | SQLite file |
+| `MISE_SHOPPING_LIST_ID` | Optional | | The list Mise's shopping list buttons add to. Empty: the household's only list, or each device asks once. See [below](#choosing-the-shopping-list) |
+| `MISE_TRIM_LISTS` | Optional | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
+| `MISE_POLL_SECONDS` | Optional | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
+| `MISE_SESSION_CACHE_SECONDS` | Optional | `600` | How long a checked sign-in token is trusted before asking Mealie again |
+| `MQTT_HOST` | Optional | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
+| `MQTT_PORT` | Optional | `1883` | |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | Optional | | Broker login, if your broker needs one (the Home Assistant Mosquitto app does) |
+| `MQTT_TLS` | Optional | `false` | `true` for a broker that only accepts TLS (usually port 8883) |
+| `MQTT_DISCOVERY_PREFIX` | Optional | `homeassistant` | Home Assistant's discovery prefix; only change it if you changed it there |
+| `MQTT_TOPIC` | Optional | `mise` | Where Mise publishes; entity ids start with this |
+| `TZ` | Optional | `UTC` | Your time zone, e.g. `America/New_York`, so "today" for use-by dates (the Expiring soon sensor) matches your clock |
 
 #### Choosing the shopping list
 
