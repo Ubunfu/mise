@@ -223,12 +223,7 @@ TrueNAS-specific parts to the Docker Compose steps above.
    sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise
    ```
 
-2. **Add a registry login** while the image is private: Apps → Configuration → Docker Registries
-   → Add, with `ghcr.io`, your GitHub username and a
-   [personal access token](https://github.com/settings/tokens) with only `read:packages`. Do this
-   before installing, or the image pull fails.
-
-3. **Install it.** Apps → Discover Apps → ⋮ → **Install via YAML**, paste this (also in
+2. **Install it.** Apps → Discover Apps → ⋮ → **Install via YAML**, paste this (also in
    [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)), and fill in the `CHANGE ME`
    values:
 
@@ -264,7 +259,7 @@ TrueNAS-specific parts to the Docker Compose steps above.
      installed, so if you add it later, delete the app and install it again. Your data stays in
      the dataset.
 
-4. Open `http://<truenas>:9925` (or its Tailscale name) in a browser, sign in, and on a phone or
+3. Open `http://<truenas>:9925` (or its Tailscale name) in a browser, sign in, and on a phone or
    tablet *Add to Home Screen*.
 
 **Updating:** with `pull_policy: always`, restarting the app (or Apps → mise → Update) fetches the
