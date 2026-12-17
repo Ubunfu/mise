@@ -1,0 +1,27 @@
+# Docker Compose: change the values marked CHANGE ME, then `docker compose up -d`.
+# Configuration and optional settings: see README.md. TrueNAS: use deploy/truenas-compose.yaml.
+services:
+  mise:
+    image: ghcr.io/ubunfu/mise:latest
+    # build: .                       # or build the image yourself from a clone of this repo
+    container_name: mise
+    restart: unless-stopped
+    ports:
+      - "9925:9925"
+    environment:
+      MEALIE_URL: "http://192.168.1.10:9000"     # CHANGE ME: Mealie's address, without /api
+      MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: Mise's own token
+      TZ: "America/New_York"                     # CHANGE ME: your time zone
+      # MISE_SHOPPING_LIST_ID: ""                #   optional: the Mealie list Mise's buttons add to
+      # Mealie on https with a self-signed certificate? Use ONE of these (see README):
+      # MEALIE_CA_FILE: "/data/mealie.pem"       #   trust this certificate (copy it into the volume)
+      # MEALIE_VERIFY_TLS: "false"               #   or accept any certificate
+      # Home Assistant over MQTT (optional; see README):
+      # MQTT_HOST: "192.168.1.20"                #   your Home Assistant / Mosquitto IP
+      # MQTT_USERNAME: "mise"
+      # MQTT_PASSWORD: "change-me"
+    volumes:
+      - mise-data:/data                          # where mise.db lives
+
+volumes:
+  mise-data:
