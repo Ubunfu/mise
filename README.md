@@ -53,8 +53,8 @@ foods, units and the shopping list; Mise adds how much of each food you actually
   (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
   screen. A *Low / Out* section stays pinned on top, and search opens every section. Store aisles
   stay in Mealie's food labels.
-- **Keep stocked, or as needed.** Each food is *Keep stocked* to start with.
-  Foods you only buy for one recipe (saffron, fish sauce) can be set to *As needed*, on the food's screen or with the bell button on its Low / Out row. They leave Low / Out
+- **Restock, or don't.** Each food is set to *Restock* to start with.
+  Foods you only buy for one recipe (saffron, fish sauce) can be set to *Don't restock*, on the food's screen or with the bell button on its Low / Out row. They leave Low / Out
   and Home Assistant's low-or-out sensor and sit quietly in their type at zero, but recipes that
   need them still show them as short and can put them on the shopping list.
 - **New, renamed and removed foods.** When Mealie has no food by the name you type, on the scan
@@ -222,7 +222,7 @@ install in Home Assistant beyond the broker.
 
 | Entity | What it is |
 |---|---|
-| `sensor.mise_low_or_out` | Foods in the pantry's **Low / Out** section: out, or below their *Running low below* amount. Staples and foods set to *As needed* never count |
+| `sensor.mise_low_or_out` | Foods in the pantry's **Low / Out** section: out, or below their *Running low below* amount. Staples and foods set to *Don't restock* never count |
 | `sensor.mise_to_put_away` | Checked-off shopping items waiting on the Put away screen |
 | `sensor.mise_expiring_soon` | Foods with a use-by date in the next 3 days, or already past it |
 | `sensor.mise_shopping_list` | Unchecked items on your Mealie shopping lists (needs `MEALIE_TOKEN`; updates when Mise checks Mealie, every minute) |
