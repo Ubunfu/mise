@@ -60,7 +60,7 @@ def test_keep_stocked_touches_nothing_else(stock):
     s = stock.settings(FLOUR["id"], "Flour")
     assert not s.keep_stocked and s.tracking == "quantity" and s.min_amount == 500
     assert stock.food_stock(FLOUR["id"], "Flour").quantity == 300
-    assert stock.activity(limit=1)[0]["summary"] == "Flour: only when a recipe needs it"
+    assert stock.activity(limit=1)[0]["summary"] == "Flour: as needed"
 
 
 def test_recipes_still_show_it_short(stock):

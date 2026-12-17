@@ -335,7 +335,7 @@ class StockService:
                 (food_id, food_name, int(keep)),
             )
             name = food_name or food_id
-            what = "keep stocked" if keep else "only when a recipe needs it"
+            what = "keep stocked" if keep else "as needed"
             self._log(conn, user, "settings", f"{name}: {what}", [])
         return self.settings(food_id, food_name)
 

@@ -722,7 +722,7 @@ function groupsHtml(foods, types, q) {
 const idle = (f) => f.keep_stocked === false && (f.status === "low" || f.status === "out");
 
 function foodRow(f, urgent = false) {
-  const sub = idle(f) ? "only when a recipe needs it" : f.status === "low" ? "running low" :
+  const sub = idle(f) ? "as needed" : f.status === "low" ? "running low" :
     f.tracking === "quantity" && f.package_label ? `buy by the ${esc(f.package_label)}` :
     f.source === "mealie" ? "from Mealie’s on-hand" : "";
   let right;
@@ -747,11 +747,11 @@ function foodRow(f, urgent = false) {
 // Bell with a line through it: stop nagging about this food.
 const UNSTOCK = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 3.6A6 6 0 0 1 18 8.5c0 3.4.8 5.6 1.6 7M6.2 6.6C6.1 7.2 6 7.8 6 8.5c0 4.8-1.8 7.5-2.5 8.5H17"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/><path d="M3 3l18 18"/></svg>`;
 
-// "Keep stocked" or "Only when a recipe needs it", with a way back.
+// "Keep stocked" or "As needed" (only when a recipe needs it), with a way back.
 async function setKeepStocked(foodId, name, keep, { undoable = true } = {}) {
   try {
     await api(`/api/foods/${foodId}/keep-stocked`, { method: "PUT", body: { keep_stocked: keep } });
-    toast(keep ? `Keeping ${name} stocked` : `${name}: only when a recipe needs it. It won’t show in Low / Out.`, null,
+    toast(keep ? `Keeping ${name} stocked` : `${name}: as needed. It won’t show in Low / Out.`, null,
       undoable ? { label: "Undo", run: () => setKeepStocked(foodId, name, !keep, { undoable: false }) } : null);
     if (state.tab === "pantry") loadFoods($("#q")?.value.trim() || "");
     return true;
@@ -828,7 +828,7 @@ async function openFood(foodId, { fresh = false } = {}) {
 
     <div id="stockedBox" ${s.tracking === "staple" ? "hidden" : ""}>
       <div class="section-title">When it runs out</div>
-      ${seg("keep", [["1", "Keep stocked"], ["0", "Only when a recipe needs it"]], s.keep_stocked === false ? "0" : "1")}
+      ${seg("keep", [["1", "Keep stocked"], ["0", "As needed"]], s.keep_stocked === false ? "0" : "1")}
       <p class="muted small-print" id="keepHint">${keepHint(s.keep_stocked !== false)}</p>
     </div>
 
