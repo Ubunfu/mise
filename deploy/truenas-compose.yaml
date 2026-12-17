@@ -2,7 +2,7 @@
 # Replace the three values marked CHANGE ME, and point the volume at a dataset.
 services:
   mise:
-    image: ghcr.io/ubunfu/mise:latest  # or build locally: see README
+    image: ghcr.io/ubunfu/mise:latest
     pull_policy: always                # fetch the newest :latest on every deploy/restart
     container_name: mise
     restart: unless-stopped

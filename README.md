@@ -1,87 +1,126 @@
 # Mise
 
-Pantry quantities for [Mealie](https://mealie.io). Mealie stays the source of truth for recipes,
-foods, units and the shopping list; Mise adds how much of each food you actually have.
+Pantry quantities for [Mealie](https://mealie.io), the self-hosted recipe manager. Mealie stays
+in charge of recipes, foods, units and the shopping list. Mise adds the one thing Mealie doesn't
+track: how much of each food you actually have. With that it can tell you whether you have
+enough for a recipe, put only what's missing on the shopping list, and take ingredients out of
+stock when you cook.
 
-- **Stock.** Count the 20–30 foods that matter (flour, eggs, rice) in grams, millilitres or
-  pieces. Everything else is simply *have* or *out*. Staples (salt, oil, spices) are always
-  counted as on hand and never nag you.
-- **Enough or short, per recipe.** Each ingredient shows have / need / short, scaled to the
-  servings you pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”. Ingredients not linked to a
-  Mealie food are marked *can't check* instead of guessed.
-- **Shortfall to the shopping list.** On a recipe in Mise's Recipes tab, *Add N to shopping
-  list* (shown only when something is short or out) adds only what's missing to your Mealie list,
-  rounded up to what you'd buy (0.6 c flour becomes one 2 lb bag). Mealie merges it into an
-  existing line for the same food instead of adding a duplicate.
-- **One food at a time.** The cart button on any pantry row (or *Add 1 box to shopping list*
-  in a food's sheet) puts that food on the list: counted foods as one of their usual size,
-  have/don't foods and staples with no amount. On a recipe, each ingredient's cart button adds
-  the amount the recipe calls for at the servings shown, even if you have it. Both use the same
-  list as the shortfall button, and Mise never trims what you add this way.
-  A cart turns green with a check when that food is already on any of the household's Mealie
-  lists (unchecked, however it got there); tapping it says what's there and offers *Add more*.
-- **Mealie's own button works too.** Add a recipe with *Add to shopping list* in Mealie, from
-  anyone's account, and within a minute Mise takes off what you have enough of and cuts what
-  you're short on to the shortfall. Only what a recipe newly adds is checked, so anything you
-  put back by hand stays. When one food lands on the list more than once in different units
-  (1 cup of sugar for a cake, 2 tbsp for its topping), Mise adds them up, checks the total, and
-  leaves a single line with what you're short. If one of them is in a unit Mise can't convert
-  for that food (say a recipe wants a *can* of sugar and sugar has no can size), Mise can't know
-  how much to buy, so it says so loudly: the line in Mealie gets a “⚠ Mise can't convert can for
-  Sugar” note, Mise's Pantry shows a banner with *Fix units*, and Home Assistant gets a
-  `unit_problem` event (see the example automation below). That food's lines stay as Mealie added
-  them until you add the unit; then the warning comes off and they're trimmed within a minute. Shopping lists belong to the whole Mealie household, but Mealie only
-  shows the lists the signed-in person created until you tick *Show all* on its Shopping Lists
-  page (once per browser).
-- **Cooking takes it out.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
-  recipe's counted ingredients come out of stock right away. The Pantry screen shows what was
-  taken, with Undo. Have/out foods (a jar of cumin) aren't used up by one recipe, and staples
-  are never counted.
-- **Shopping puts it back.** Items you check off on Mealie's shopping list land in a put-away
-  tray with a suggested amount (the item's own quantity, or that many of the food's usual size). Confirm or fix
-  them on the Put away screen; anything left for a day goes in with the suggestion.
-- **Barcodes.** Tap *Scan* and photograph a barcode (or type its number). Mise looks the product
-  up on [Open Food Facts](https://world.openfoodfacts.org), asks once which Mealie food it is and
-  how much is in it (“454 g”, “4” sticks, “1 box”), and remembers it as one of the sizes you buy
-  that food in. After that the same
-  barcode goes straight into stock. Scanning on the Put away screen fills in what you actually bought.
-- **Home Assistant.** Over MQTT, Mise shows up in Home Assistant as a device with *Low or out*,
-  *To put away*, *Expiring soon* and *Shopping list* sensors (each a count, with the items listed),
-  an Activity event for notifications (with Undo from the notification), and Undo / Sync buttons.
+It's a web app made for phones. Open it in your phone's browser and add it to your home screen.
+There's nothing to install from an app store.
+
+<p>
+  <img src="docs/images/pantry.png" width="260" alt="The Pantry screen: a Low / Out section with milk and sugar out and flour running low, then foods grouped by type">
+  &nbsp;
+  <img src="docs/images/recipe-check.png" width="260" alt="A recipe check for buttermilk pancakes: buttermilk is out, butter, egg, flour and sugar are enough, baking soda is a staple">
+</p>
+
+## What it does
+
+- **Keeps count of the foods that matter.** Track amounts for the 20–30 foods you cook with most
+  (flour, eggs, rice), in the units you buy and cook with. Everything else is simply *have* or
+  *out*, and staples like salt and oil are always assumed on hand.
+- **Checks a recipe.** Each ingredient shows have / need / short, scaled to the servings you
+  pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”.
+- **Adds only what's missing to the shopping list.** Shortfalls go to your Mealie shopping list,
+  rounded up to what you'd buy (0.6 c of flour becomes one 2 lb bag). Mealie's own *Add to
+  shopping list* button works too: Mise trims what you already have within a minute.
+- **Takes it out when you cook.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
+  recipe's counted ingredients come out of stock, with Undo.
+- **Puts it back when you shop.** Items you check off the shopping list wait on a *Put away*
+  screen so you can confirm the amount you actually bought.
+- **Scans barcodes.** Mise looks products up on [Open Food Facts](https://world.openfoodfacts.org)
+  and remembers each package size, so the next scan of that product goes straight into stock.
+- **Works with Home Assistant (optional).** Sensors for low or out foods, things to put away,
+  things expiring soon and the shopping list, plus notifications with an Undo button.
+- **Shared by the household.** Everyone signs in with their own Mealie account, sees the same
+  pantry, and every change records who made it.
+
+## Words Mise uses
+
+| Word | Meaning |
+|---|---|
+| **Counted food** | A food Mise tracks an amount for, like “6.5 sticks” of butter. |
+| **Have / out food** | A food Mise only tracks as have it or don't, like a jar of cumin. One recipe doesn't use it up. |
+| **Staple** | A food that's always assumed on hand (salt, oil, spices). It never shows as short. |
+| **Usual size** | The package you normally buy a food in, like a 4 lb bag of sugar. Shortfalls are rounded up to it. |
+| **Put away** | The screen where checked-off shopping items wait until you confirm how much went into the pantry. |
+| **Household** | Mealie's word for the people who share recipes, shopping lists and now a pantry. |
+
+## How it works
+
+```
+phone (web app) ──► Mise :9925 ──► Mealie API (/api)
+                       │
+                       └── SQLite database: /data/mise.db
+```
+
+- **Sign-in.** Each person signs in with **their own Mealie API token** (in Mealie: your profile →
+  *API Tokens*). Mise checks it with Mealie, acts as that person in Mealie, and shows their name in
+  Activity.
+- **Background checks.** Mise has its own token (`MEALIE_TOKEN`) for background work. Once a
+  minute it asks Mealie for new “I Made This” entries and checked-off shopping items. Without
+  that token, nothing updates automatically. Only what happens after Mise starts watching counts,
+  so old history is never deducted.
+- **Mealie stays in charge.** Foods and units are always Mealie's own records, so names never
+  drift apart. For foods Mise doesn't track yet, the recipe check falls back to Mealie's own
+  on-hand flag.
+
+### The pantry
+
 - **Grouped by food type.** The pantry is split into collapsible sections (Baking, Grains & pasta,
   Canned & jarred, Spices, Dairy & eggs, Produce…). Mise guesses each food's type from its name
   (garlic is Produce, garlic powder is Spices); pick another, or make up your own, on the food's
   screen. A *Low / Out* section stays pinned on top, and search opens every section. Store aisles
   stay in Mealie's food labels.
-- **Restock, or don't.** Each food is set to *Restock* to start with.
-  Foods you only buy for one recipe (saffron, fish sauce) can be set to *Don't restock*, on the food's screen or with the bell button on its Low / Out row. They leave Low / Out
-  and Home Assistant's low-or-out sensor and sit quietly in their type at zero, but recipes that
-  need them still show them as short and can put them on the shopping list.
-- **New, renamed and removed foods.** When Mealie has no food by the name you type, on the scan
-  screen or in the pantry search, *Create* adds it to Mealie's foods. On a food's screen,
-  *Rename or change food* moves its stock, units and barcodes to another Mealie food (made new
-  if needed), and *Remove from pantry* clears it from Mise. Neither renames nor deletes the
-  Mealie food itself, since recipes may use it.
-- **Activity and undo.** Every change records who made it. Undo works even after later changes.
+- **Restock, or don't.** Every food starts out set to *Restock*. Set foods you only buy for one
+  recipe (saffron, fish sauce) to *Don't restock*, on the food's screen or with the bell button on
+  its Low / Out row. They leave Low / Out and Home Assistant's low-or-out sensor, but recipes that
+  need them still show them as short.
+- **New, renamed and removed foods.** When Mealie has no food by the name you type, *Create* adds
+  it to Mealie's foods. On a food's screen, *Rename or change food* moves its stock, units and
+  barcodes to another Mealie food, and *Remove from pantry* clears it from Mise. Neither renames
+  nor deletes the Mealie food itself, since recipes may use it.
+- **Activity and undo.** Every change records who made it, and Undo works even after later
+  changes.
 
-Phone-first web app: add it to your home screen from the browser. No app store.
+### Recipes and the shopping list
 
-## How it fits together
+- **Can't check.** Ingredients that aren't linked to a Mealie food are marked *can't check*
+  instead of guessed. Running Mealie's ingredient parser on the recipe usually fixes that.
+- **Shortfall button.** On a recipe in Mise's Recipes tab, *Add N to shopping list* (shown only
+  when something is short or out) adds only what's missing. Mealie merges it into an existing line
+  for the same food instead of adding a duplicate.
+- **One food at a time.** The cart button on any pantry row puts that food on the list: counted
+  foods as one of their usual size, have/out foods and staples with no amount. On a recipe, each
+  ingredient's cart button adds the amount the recipe calls for, even if you have it. A cart turns
+  green with a check when that food is already on one of the household's lists; tapping it says
+  what's there and offers *Add more*.
+- **Mealie's own button.** When anyone adds a recipe to a list in Mealie, Mise takes off what you
+  have enough of and cuts the rest to the shortfall, within a minute. Only what a recipe newly adds
+  is checked, so anything you put back by hand stays. When one food lands on the list more than
+  once in different units (1 cup of sugar for a cake, 2 tbsp for its topping), Mise adds them up
+  and leaves a single line.
+- **Units it can't convert.** If a recipe wants, say, a *can* of sugar and sugar has no can size,
+  Mise can't know how much to buy. It leaves those lines alone and flags them: the line in Mealie
+  gets a “⚠ Mise can't convert can for Sugar” note, the Pantry shows a *Fix units* banner, and Home
+  Assistant gets a `unit_problem` event. Once you add the unit, the lines are trimmed within a
+  minute.
+- **Seeing every list in Mealie.** Shopping lists belong to the whole household, but Mealie only
+  shows the lists you created until you tick *Show all* on its Shopping Lists page (once per
+  browser).
 
-```
-phone (PWA) ──► Mise :9925 ──► Mealie API (/api)
-                   │
-                   └── SQLite: /data/mise.db
-```
+### Cooking and shopping
 
-- Each person signs in with **their own Mealie API token** (Mealie → profile → *API Tokens*).
-  Mise checks it against Mealie, acts as that person in Mealie, and shows their name in Activity.
-- `MEALIE_TOKEN` is Mise's own token, for background work: once a minute Mise checks Mealie for
-  new “I Made This” entries and checked-off shopping items. Without it, nothing updates
-  automatically. Only entries and check-offs made after Mise starts watching count, so old
-  history is never deducted.
-- Foods and units are always Mealie's IDs, so names never drift apart.
-- For foods Mise doesn't track yet, the recipe check falls back to Mealie's own on-hand flag.
+- **Cooking.** *I Made This* takes the recipe's counted ingredients out of stock right away, and
+  the Pantry screen shows what was taken, with Undo. Have/out foods and staples aren't touched.
+- **Putting away.** Each checked-off item lands on the *Put away* screen with a suggested amount
+  (the item's own quantity, or that many of the food's usual size). Confirm or fix it there.
+  Anything left for a day goes in with the suggestion.
+- **Barcodes.** Tap *Scan* and photograph a barcode (or type its number). The first time, Mise asks
+  which Mealie food it is and how much is in it (“454 g”, “4” sticks, “1 box”). After that the same
+  barcode goes straight into stock. Scanning on the Put away screen fills in what you actually
+  bought.
 
 ### Units: how it's bought, counted and cooked with
 
@@ -110,39 +149,146 @@ work too.
   a barcode's “454 g” to sticks.
 - Containers in recipes (“1 can”, “a bag”) mean the food's unit of that name, else its usual size.
 
-## Run it on TrueNAS SCALE
+## Installation
 
-1. In Mealie, create an API token for Mise (a dedicated “mise” user is tidiest, any user works).
-2. Create a dataset for Mise's database, e.g. `tank/apps/mise`, and give it to the `apps` user
+### Before you start
+
+- **Mealie v3** running and reachable from where Mise will run. Mise is tested against Mealie
+  v3.31.
+- **A machine that runs Docker containers** (with Docker Compose), such as a home server or NAS.
+  The published image is built for x86-64 (amd64). On an ARM machine such as a Raspberry Pi,
+  build the image yourself (see below).
+- **A Mealie API token for Mise.** In Mealie, sign in as the user Mise should act as in the
+  background (a dedicated “mise” user is tidiest, but any user works), open your profile →
+  *API Tokens*, and create one.
+- **Optional:** an MQTT broker and Home Assistant, for the [Home Assistant](#home-assistant)
+  sensors.
+
+### Docker Compose
+
+1. Save this as `compose.yaml` in a new folder (it's also [`compose.yaml`](compose.yaml) in this
+   repository), and change the values marked `CHANGE ME`:
+
+   ```yaml
+   services:
+     mise:
+       image: ghcr.io/ubunfu/mise:latest
+       # build: .                       # or build the image yourself from a clone of this repo
+       container_name: mise
+       restart: unless-stopped
+       ports:
+         - "9925:9925"
+       environment:
+         MEALIE_URL: "http://192.168.1.10:9000"     # CHANGE ME: Mealie's address, without /api
+         MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: Mise's own token
+         TZ: "America/New_York"                     # CHANGE ME: your time zone
+       volumes:
+         - mise-data:/data                          # where mise.db lives
+
+   volumes:
+     mise-data:
+   ```
+
+   `MEALIE_URL` must be an address the *container* can reach. If Mealie runs in the same Compose
+   file, its service name works (`http://mealie:9000`). Otherwise use the machine's IP and port,
+   since `.local` names usually don't resolve inside a container.
+
+2. **If the image is private** (it is while this repository is private), log Docker in to GitHub's
+   registry first, with your GitHub username and a
+   [personal access token](https://github.com/settings/tokens) that has only `read:packages`:
+   `docker login ghcr.io`. Or uncomment `build: .`, remove the `image:` line, and run the next
+   step from a clone of this repository.
+
+3. Start it: `docker compose up -d`. Check it with `docker compose logs mise`.
+
+4. On your phone, open `http://<server-ip>:9925`, sign in with **your own** Mealie API token (not
+   Mise's), and use your browser's *Add to Home Screen*. Each person in the household does the
+   same with their own token.
+
+**Updating:** `docker compose pull && docker compose up -d`.
+**Backups:** back up the `mise-data` volume (it holds a single file, `mise.db`) along with Mealie.
+
+> [!NOTE]
+> Mise runs as user ID 568 inside the container. The named volume above takes care of
+> permissions. If you mount a host folder instead (`/srv/mise:/data`), give it to that user
+> first: `sudo chown -R 568:568 /srv/mise`. Otherwise Mise restarts over and over and its log
+> says it can't write its database.
+
+### TrueNAS SCALE
+
+TrueNAS SCALE runs the same Compose setup through **Install via YAML**. These steps add the
+TrueNAS-specific parts to the Docker Compose steps above.
+
+1. **Make a dataset for the database**, e.g. `tank/apps/mise`, and give it to the `apps` user
    (ID 568), which Mise runs as. In System → Shell:
-   `sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise`.
-   Without this, the app restarts over and over and its log says it can't write its database.
-3. Apps → Discover Apps → ⋮ → **Install via YAML**, paste [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)
-   and fill in the `CHANGE ME` values. Its `x-portals` block gives the app TrueNAS's **Web UI**
-   button. TrueNAS reads that block only when the app is installed, so if you add it to an app
-   that's already installed, delete the app and install it again (your data stays in the dataset).
-4. The image is published privately to `ghcr.io/ubunfu/mise` by CI on every merge to `main`.
-   Because the repository is private, add a registry login on TrueNAS
-   (Apps → Configuration → Docker Registries: `ghcr.io`, your GitHub username, and a
-   [personal access token](https://github.com/settings/tokens) with only `read:packages`).
-5. Open `http://<truenas>:9925` (or its Tailscale name) on your phone, sign in, and
-   *Add to Home Screen*.
 
-Back up `mise.db` with the same job that backs up Mealie.
+   ```sh
+   sudo mkdir -p /mnt/tank/apps/mise && sudo chown -R 568:568 /mnt/tank/apps/mise
+   ```
 
-If the app keeps restarting, read its log from System → Shell, which still works after the container stops:
-`sudo docker logs --tail 50 mise`.
+2. **Add a registry login** while the image is private: Apps → Configuration → Docker Registries
+   → Add, with `ghcr.io`, your GitHub username and a
+   [personal access token](https://github.com/settings/tokens) with only `read:packages`. Do this
+   before installing, or the image pull fails.
+
+3. **Install it.** Apps → Discover Apps → ⋮ → **Install via YAML**, paste this (also in
+   [`deploy/truenas-compose.yaml`](deploy/truenas-compose.yaml)), and fill in the `CHANGE ME`
+   values:
+
+   ```yaml
+   services:
+     mise:
+       image: ghcr.io/ubunfu/mise:latest
+       pull_policy: always              # fetch the newest :latest on every deploy/restart
+       container_name: mise
+       restart: unless-stopped
+       ports:
+         - "9925:9925"
+       environment:
+         MEALIE_URL: "http://192.168.1.10:30001"    # CHANGE ME: the IP:port you open Mealie with in a browser
+         MEALIE_TOKEN: "paste-a-mealie-api-token"   # CHANGE ME: Mise's own token
+         TZ: "America/New_York"                     # CHANGE ME
+       volumes:
+         - /mnt/tank/apps/mise:/data                # CHANGE ME: the dataset from step 1
+
+   x-portals:                           # gives the app TrueNAS's "Web UI" button
+     - name: Web UI
+       scheme: http
+       host: 0.0.0.0
+       port: 9925
+       path: /
+   ```
+
+   Compared with plain Compose, there are three differences:
+   - `MEALIE_URL` must be the **LAN IP and port** you open Mealie with in a browser. TrueNAS app
+     names and `.local` names don't resolve inside the container.
+   - The volume is a **dataset path**, so `mise.db` is covered by your snapshots and backups.
+   - `x-portals` adds the **Web UI** button. TrueNAS reads it only when the app is first
+     installed, so if you add it later, delete the app and install it again. Your data stays in
+     the dataset.
+
+4. Open `http://<truenas>:9925` (or its Tailscale name) on your phone, sign in, and *Add to Home
+   Screen*.
+
+**Updating:** with `pull_policy: always`, restarting the app (or Apps → mise → Update) fetches the
+newest image. **Backups:** include the dataset in the same job that backs up Mealie.
+**Changing settings:** Apps → mise → Edit.
+
+If the app keeps restarting, read its log from System → Shell, which still works after the
+container stops: `sudo docker logs --tail 50 mise`. The usual cause is the dataset's owner (step 1).
 
 ### Configuration
 
+Set these under `environment:` in the Compose file.
+
 | Variable | Default | |
 |---|---|---|
-| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api`. On TrueNAS use the LAN IP and port you open Mealie with in a browser (e.g. `http://192.168.1.10:30001`); app names and `.local` names don't resolve inside the container |
-| `MEALIE_TOKEN` | | Mise's own Mealie API token |
+| `MEALIE_URL` | `http://mealie:9000` | Mealie's base URL, without `/api`. Must be reachable from inside the container (see above) |
+| `MEALIE_TOKEN` | | Mise's own Mealie API token, for background checks |
 | `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
-| `MISE_SHOPPING_LIST_ID` | | The list Mise's *Add N to shopping list* and cart buttons use. Empty: the household's only list, or each phone asks once. The ID is the part after `/shopping-lists/` in the list's address in Mealie, or see `GET /api/shopping-lists` at `/api/docs`. Trimming watches every list either way |
+| `MISE_SHOPPING_LIST_ID` | | The list Mise's shopping list buttons add to. Empty: the household's only list, or each phone asks once. See [below](#choosing-the-shopping-list) |
 | `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
@@ -153,35 +299,38 @@ If the app keeps restarting, read its log from System → Shell, which still wor
 | `MQTT_DISCOVERY_PREFIX` | `homeassistant` | Home Assistant's discovery prefix; only change it if you changed it there |
 | `MQTT_TOPIC` | `mise` | Where Mise publishes; entity ids start with this |
 
-### Mealie over HTTPS with a self-signed certificate
+#### Choosing the shopping list
+
+`MISE_SHOPPING_LIST_ID` is the part after `/shopping-lists/` in the list's address in Mealie (or
+see `GET /api/shopping-lists` in Mealie's `/api/docs`). It only picks where Mise's buttons add
+things. Trimming watches every list either way.
+
+### Optional extras
+
+#### Mealie over HTTPS with a self-signed certificate
 
 Mise checks Mealie's certificate by default, so a self-signed one fails with
 “Can't trust Mealie's certificate”. Pick one:
 
-- **Trust that certificate (safer).** Put Mealie's certificate (PEM) in Mise's dataset, e.g.
+- **Trust that certificate (safer).** Put Mealie's certificate (PEM) in Mise's data folder, e.g.
   `/mnt/tank/apps/mise/mealie.pem`, and set `MEALIE_CA_FILE: /data/mealie.pem`. The certificate must
   name the address in `MEALIE_URL` (for an IP, an `IP:` subject alternative name).
 - **Turn checking off.** Set `MEALIE_VERIFY_TLS: "false"`. Simple, but anyone on your network who can
   intercept the connection could read Mealie tokens. Fine on a trusted home LAN.
 
-### Open a recipe check from Mealie
-
-`/check/<recipe-slug>` opens a recipe's check directly. In Mealie, add a household
-**Recipe Action** of type *link* with URL `http://<mise-address>/check/${slug}` and it appears
-in every recipe's menu.
-
-### Barcode scanning
+#### Live camera scanning (HTTPS)
 
 Over plain `http://`, phones won't let a web page use the camera directly, so *Scan* opens the
 camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live camera
 view that reads the barcode as soon as it's in frame.
 
-To get HTTPS with Tailscale: in the Tailscale admin console under DNS, turn on MagicDNS and
-HTTPS Certificates. Then, where Tailscale runs (for the TrueNAS Tailscale app, prefix with
+Any HTTPS reverse proxy in front of port 9925 works. With [Tailscale](https://tailscale.com):
+in the Tailscale admin console under DNS, turn on MagicDNS and HTTPS Certificates. Then, where
+Tailscale runs (for the TrueNAS Tailscale app, prefix with
 `sudo docker exec <tailscale container>`):
 
 ```sh
-tailscale serve --bg --https=8443 http://<truenas-lan-ip>:9925
+tailscale serve --bg --https=8443 http://<server-lan-ip>:9925
 tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:8443 address
 ```
 
@@ -190,7 +339,13 @@ Open that address with Tailscale connected, sign in again and add it to the home
 Lookups send only the barcode number to Open Food Facts, once per product; the answer is kept in
 `mise.db`. If Open Food Facts doesn't know a product, you type the size the first time.
 
-### Instant updates from Mealie (optional)
+#### Open a recipe check from Mealie
+
+`/check/<recipe-slug>` opens a recipe's check directly. In Mealie, add a household
+**Recipe Action** of type *link* with URL `http://<mise-address>/check/${slug}` and it appears
+in every recipe's menu.
+
+#### Instant updates from Mealie
 
 The once-a-minute check is enough for most kitchens. To have Mise react right away, add a
 household **Notifier** in Mealie (Household → Notifiers) with the URL
@@ -199,20 +354,30 @@ Mealie's message only tells Mise to check now; Mise still reads everything from 
 
 ## Home Assistant
 
-Mise talks to Home Assistant through an MQTT broker using MQTT discovery, so there's nothing to
-install in Home Assistant beyond the broker.
+This part is optional. It puts your pantry into [Home Assistant](https://www.home-assistant.io)
+so you can get phone notifications (“Taken out for pancakes: 2 c flour… Undo”), a morning “low or
+out” summary, or a pantry card on a dashboard.
+
+Mise talks to Home Assistant over **MQTT**, a lightweight messaging system many smart-home devices
+use. A small server called a **broker** passes messages between them. Mise announces itself to the
+broker, and Home Assistant picks it up automatically as a device (this is called *MQTT discovery*),
+so there's nothing to install in Home Assistant beyond the broker.
 
 ### Set up
 
-1. **Broker.** On Home Assistant OS: Settings → Add-ons → Add-on store → **Mosquitto broker** →
-   Install → Start. Home Assistant then offers the **MQTT** integration under Settings → Devices &
-   services; click Configure.
+1. **Broker.** On Home Assistant OS, install the official **Mosquitto broker**: Settings → Apps
+   (called Add-ons before Home Assistant 2026.2) → open the store → Mosquitto broker → Install →
+   Start. Home Assistant then offers the **MQTT** integration under Settings → Devices & services;
+   click Configure. If you run Home Assistant in a plain container, which has no Apps, run
+   Mosquitto yourself (for example as another container) and add the MQTT integration pointing
+   at it.
 2. **A login for Mise.** Settings → People → Users → Add user, e.g. `mise` with a password
-   (Mosquitto accepts Home Assistant users). You may need to turn on Advanced mode in your profile
-   to see Users.
-3. **Point Mise at it.** In the Mise app on TrueNAS (Apps → mise → Edit), add:
+   (the Mosquitto app accepts Home Assistant users). You may need to turn on Advanced mode in your
+   profile to see Users. With your own Mosquitto, add a user to its password file instead.
+3. **Point Mise at it.** Add these to Mise's `environment:` (on TrueNAS: Apps → mise → Edit) and
+   restart Mise:
    ```yaml
-   MQTT_HOST: "192.168.1.20"     # your Home Assistant's IP
+   MQTT_HOST: "192.168.1.20"     # your Home Assistant's (or broker's) IP
    MQTT_USERNAME: "mise"
    MQTT_PASSWORD: "the password"
    ```
@@ -242,17 +407,20 @@ Each of the four list sensors has the count as its state and these attributes:
 - `more`: a very long list is cut to keep within Home Assistant's 16 KB attribute limit, and this
   says how many were left off. The count always includes them.
 
-Earlier versions had a stock sensor per food plus *Running low*, *Use soon* and *Out of*. Mise
-removes those from Home Assistant on its first connect after the upgrade; update any automations
-or cards that used them.
-
 To undo a specific change, publish its `event_id` to `mise/command/undo`. Changes made from
 Home Assistant show as “Home Assistant” in Mise's Activity.
 
 ### Example automations
 
-Paste these in Settings → Automations → ⋮ → Edit in YAML. Replace `notify.mobile_app_your_phone`
-with your phone's notify action.
+To use one: Settings → Automations & scenes → Create automation → Create new automation, then
+⋮ (top right) → Edit in YAML, paste, and save.
+
+- **Your phone's notify action.** Each example sends a notification with
+  `notify.mobile_app_your_phone`. Yours is named after your phone in the Home Assistant
+  companion app, such as `notify.mobile_app_pixel_8`. To find it, go to Developer tools → Actions
+  and type `notify.mobile_app`. Replace the placeholder with it.
+- **The `{{ … }}` parts** are Home Assistant templates: small expressions that fill in live values,
+  such as the summary of what was cooked. You can paste them as they are.
 
 **“Taken out for …” with an Undo button**, plus the automation that handles the tap:
 
@@ -411,34 +579,22 @@ Mise's HTTP API (the same one the web app uses) is described by an OpenAPI 3.1 s
   **Authorize** and paste your Mealie API token to try calls. They act on your real pantry.
 - **Spec:** `/api/openapi.json` on a running Mise, and [`openapi.json`](openapi.json) in this repo.
 
-The spec is generated by FastAPI from the routes and request models in `mise/app.py` and the
-response models in `mise/schemas.py`. The copy in the repo is checked by a test, so after changing an
-endpoint run `python -m mise.openapi` and commit the updated `openapi.json`. The response models only
-describe what the routes send; they don't reshape it. Tests check every response against them, and
-compare each endpoint's JSON with a recording in `tests/golden/wire_format.json`, so the phone app and
-Home Assistant see the same bytes whatever the spec says. If you change a payload on purpose, update
-the model and re-record with `MISE_RECORD_WIRE=1 pytest tests/test_wire_format.py`. Swagger UI is served from `mise/static/swagger-ui/` rather than a CDN,
-so the explorer works on the LAN without internet; `scripts/update-swagger-ui.sh <version>` updates it.
+Working on Mise itself? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Development
+## Upgrade notes
 
-```sh
-python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -q
-MEALIE_URL=http://localhost:9000 MEALIE_TOKEN=… MISE_DB_PATH=./data/mise.db \
-  .venv/bin/uvicorn mise.main:app --reload --port 9925
-```
-
-All Mealie calls live in `mise/mealie.py` (checked against Mealie v3.31), so an API change in
-Mealie is a single fix. Tests run against a fake Mealie (`tests/conftest.py`).
+- **Home Assistant entities.** Earlier versions had a stock sensor per food plus *Running low*,
+  *Use soon* and *Out of* sensors. Mise removes those from Home Assistant on its first connect
+  after the upgrade, so update any automations or cards that used them to the
+  [current sensors](#what-you-get).
 
 ## Roadmap
 
-1. Mealie alone. *(done)*
-2. Stock and recipe check. *(done)*
-3. Automatic updates: “I Made This” deducts stock with Undo; checking items off fills a put-away
-   tray, auto-confirmed after 24 h; low-stock minimums. *(done)* Still to come: on-hand flags
-   sync back to Mealie, live updates between phones.
-4. Barcodes (Open Food Facts) *(done)* and **Home Assistant over MQTT** — this release.
-5. Smarter planning: food matching rules, week shortfall from the meal plan, use-it-soon,
-   what can we cook now, locations and freezer, leftovers.
+Done so far: stock and the recipe check, automatic updates from “I Made This” and the shopping
+list, low-stock amounts, barcodes, and Home Assistant over MQTT.
+
+Still to come:
+
+- On-hand flags synced back to Mealie, and live updates between phones.
+- Smarter planning: food matching rules, the week's shortfall from the meal plan, use-it-soon,
+  what can we cook now, locations and freezer, leftovers.
