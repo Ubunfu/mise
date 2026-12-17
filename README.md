@@ -195,15 +195,9 @@ work too.
    file, its service name works (`http://mealie:9000`). Otherwise use the machine's IP and port,
    since `.local` names usually don't resolve inside a container.
 
-2. **If the image is private** (it is while this repository is private), log Docker in to GitHub's
-   registry first, with your GitHub username and a
-   [personal access token](https://github.com/settings/tokens) that has only `read:packages`:
-   `docker login ghcr.io`. Or uncomment `build: .`, remove the `image:` line, and run the next
-   step from a clone of this repository.
+2. Start it: `docker compose up -d`. Check it with `docker compose logs mise`.
 
-3. Start it: `docker compose up -d`. Check it with `docker compose logs mise`.
-
-4. Open `http://<server-ip>:9925` in a browser, sign in with **your own** Mealie API token (not
+3. Open `http://<server-ip>:9925` in a browser, sign in with **your own** Mealie API token (not
    Mise's), and on a phone or tablet use the browser's *Add to Home Screen*. Each person in the
    household signs in with their own token. A shared kitchen tablet can use any one person's
    token, or a token for a "kitchen" Mealie user, so Activity shows who did what.
