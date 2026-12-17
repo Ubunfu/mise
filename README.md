@@ -297,32 +297,21 @@ Set these under `environment:` in the Compose file.
 see `GET /api/shopping-lists` in Mealie's `/api/docs`). It only picks where Mise's buttons add
 things. Trimming watches every list either way.
 
-### Optional extras
+### HTTPS with Tailscale
 
-#### Mealie over HTTPS with a self-signed certificate
+Mise serves plain `http://` on port 9925. Putting HTTPS in front of it lets phones and tablets
+use the live camera for [barcode scanning](#barcode-scanning), and with Tailscale you
+can also reach Mise away from home. Any HTTPS reverse proxy in front of port 9925 works; this
+section uses [Tailscale](https://tailscale.com).
 
-Mise checks Mealie's certificate by default, so a self-signed one fails with
-“Can't trust Mealie's certificate”. Pick one:
-
-- **Trust that certificate (safer).** Put Mealie's certificate (PEM) in Mise's data folder, e.g.
-  `/mnt/tank/apps/mise/mealie.pem`, and set `MEALIE_CA_FILE: /data/mealie.pem`. The certificate must
-  name the address in `MEALIE_URL` (for an IP, an `IP:` subject alternative name).
-- **Turn checking off.** Set `MEALIE_VERIFY_TLS: "false"`. Simple, but anyone on your network who can
-  intercept the connection could read Mealie tokens. Fine on a trusted home LAN.
-
-#### Live camera scanning (HTTPS)
-
-Over plain `http://`, phones and tablets won't let a web page use the camera directly, so *Scan* opens the
-camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live camera
-view that reads the barcode as soon as it's in frame.
-
-Any HTTPS reverse proxy in front of port 9925 works. With [Tailscale](https://tailscale.com),
-first turn on MagicDNS and HTTPS Certificates in the Tailscale admin console under DNS. Then set
+First, turn on MagicDNS and HTTPS Certificates in the Tailscale admin console under DNS. Then set
 up Tailscale Serve one of two ways. Both give you `https://<machine>.<tailnet>.ts.net:9926`,
 forwarded to Mise on port 9925.
 
-**With a command**, where Tailscale is installed directly on the server or another always-on
-computer on your network:
+#### With a command
+
+Use this where Tailscale is installed directly on the server or another always-on computer on
+your network:
 
 ```sh
 tailscale serve --bg --https=9926 http://<server-lan-ip>:9925
@@ -331,9 +320,11 @@ tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:9926 add
 
 Tailscale remembers this across restarts. `tailscale serve --https=9926 off` removes it.
 
-**With a `serve.json` file**, where Tailscale runs in a container, such as the official
-`tailscale/tailscale` image or the TrueNAS Tailscale app. The container applies the file every
-time it starts, so the setting can't get lost when the container is recreated:
+#### With a `serve.json` file
+
+Use this where Tailscale runs in a container, such as the official `tailscale/tailscale` image or
+the TrueNAS Tailscale app. The container applies the file every time it starts, so the setting
+can't get lost when the container is recreated:
 
 ```json
 {
@@ -364,7 +355,28 @@ On TrueNAS: make a dataset for the file (e.g. `tank/apps/tailscale-serve`), then
 tailscale → Edit. Add the environment variable from step 2, and under Storage add the dataset as
 a host path mounted at `/serve`.
 
-Open that address with Tailscale connected, sign in again and add it to the home screen.
+Open the `https://…:9926` address with Tailscale connected, sign in again and add it to the
+home screen.
+
+### Optional extras
+
+#### Mealie over HTTPS with a self-signed certificate
+
+Mise checks Mealie's certificate by default, so a self-signed one fails with
+“Can't trust Mealie's certificate”. Pick one:
+
+- **Trust that certificate (safer).** Put Mealie's certificate (PEM) in Mise's data folder, e.g.
+  `/mnt/tank/apps/mise/mealie.pem`, and set `MEALIE_CA_FILE: /data/mealie.pem`. The certificate must
+  name the address in `MEALIE_URL` (for an IP, an `IP:` subject alternative name).
+- **Turn checking off.** Set `MEALIE_VERIFY_TLS: "false"`. Simple, but anyone on your network who can
+  intercept the connection could read Mealie tokens. Fine on a trusted home LAN.
+
+#### Barcode scanning
+
+Over plain `http://`, phones and tablets won't let a web page use the camera directly, so *Scan*
+opens the camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live
+camera view that reads the barcode as soon as it's in frame. See
+[HTTPS with Tailscale](#https-with-tailscale) for one way to set that up.
 
 On a wall-mounted tablet running a kiosk browser such as Fully Kiosk Browser, also allow camera
 access in the kiosk app's own settings (in Fully: Web Content Settings → Enable Webcam Access),
