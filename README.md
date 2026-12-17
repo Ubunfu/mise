@@ -316,15 +316,53 @@ Over plain `http://`, phones and tablets won't let a web page use the camera dir
 camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live camera
 view that reads the barcode as soon as it's in frame.
 
-Any HTTPS reverse proxy in front of port 9925 works. With [Tailscale](https://tailscale.com):
-in the Tailscale admin console under DNS, turn on MagicDNS and HTTPS Certificates. Then, where
-Tailscale runs (for the TrueNAS Tailscale app, prefix with
-`sudo docker exec <tailscale container>`):
+Any HTTPS reverse proxy in front of port 9925 works. With [Tailscale](https://tailscale.com),
+first turn on MagicDNS and HTTPS Certificates in the Tailscale admin console under DNS. Then set
+up Tailscale Serve one of two ways. Both give you `https://<machine>.<tailnet>.ts.net:9926`,
+forwarded to Mise on port 9925.
+
+**With a command**, where Tailscale is installed directly on the server or another always-on
+computer on your network:
 
 ```sh
-tailscale serve --bg --https=8443 http://<server-lan-ip>:9925
-tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:8443 address
+tailscale serve --bg --https=9926 http://<server-lan-ip>:9925
+tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:9926 address
 ```
+
+Tailscale remembers this across restarts. `tailscale serve --https=9926 off` removes it.
+
+**With a `serve.json` file**, where Tailscale runs in a container, such as the official
+`tailscale/tailscale` image or the TrueNAS Tailscale app. The container applies the file every
+time it starts, so the setting can't get lost when the container is recreated:
+
+```json
+{
+  "TCP": {
+    "9926": { "HTTPS": true }
+  },
+  "Web": {
+    "${TS_CERT_DOMAIN}:9926": {
+      "Handlers": {
+        "/": { "Proxy": "http://<server-lan-ip>:9925" }
+      }
+    }
+  }
+}
+```
+
+1. Save it as `serve.json` in a folder of its own, and mount that **folder** into the Tailscale
+   container, e.g. at `/serve`. Mount the folder, not the file, so Tailscale notices when you
+   edit it.
+2. Set the Tailscale container's environment variable `TS_SERVE_CONFIG=/serve/serve.json`.
+3. Restart the Tailscale container.
+
+Leave `${TS_CERT_DOMAIN}` as it is: Tailscale fills in the machine's name. The port must match in
+both places (`"9926"` under `TCP` and `:9926` under `Web`). To serve something else too, such as
+Mealie, add another port under `TCP` and another entry under `Web`.
+
+On TrueNAS: make a dataset for the file (e.g. `tank/apps/tailscale-serve`), then Apps →
+tailscale → Edit. Add the environment variable from step 2, and under Storage add the dataset as
+a host path mounted at `/serve`.
 
 Open that address with Tailscale connected, sign in again and add it to the home screen.
 
