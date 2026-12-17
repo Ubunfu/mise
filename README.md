@@ -6,7 +6,8 @@ track: how much of each food you actually have. With that it can tell you whethe
 enough for a recipe, put only what's missing on the shopping list, and take ingredients out of
 stock when you cook.
 
-It's a web app made for phones. Open it in your phone's browser and add it to your home screen.
+It's a web app that works in any modern browser: on a phone, on a tablet mounted in the kitchen,
+or on a computer. On a phone or tablet, add it to your home screen and it opens like an app.
 There's nothing to install from an app store.
 
 <p>
@@ -50,9 +51,9 @@ There's nothing to install from an app store.
 ## How it works
 
 ```
-phone (web app) ──► Mise :9925 ──► Mealie API (/api)
-                       │
-                       └── SQLite database: /data/mise.db
+browser (phone, tablet, computer) ──► Mise :9925 ──► Mealie API (/api)
+                                        │
+                                        └── SQLite database: /data/mise.db
 ```
 
 - **Sign-in.** Each person signs in with **their own Mealie API token** (in Mealie: your profile →
@@ -201,9 +202,10 @@ work too.
 
 3. Start it: `docker compose up -d`. Check it with `docker compose logs mise`.
 
-4. On your phone, open `http://<server-ip>:9925`, sign in with **your own** Mealie API token (not
-   Mise's), and use your browser's *Add to Home Screen*. Each person in the household does the
-   same with their own token.
+4. Open `http://<server-ip>:9925` in a browser, sign in with **your own** Mealie API token (not
+   Mise's), and on a phone or tablet use the browser's *Add to Home Screen*. Each person in the
+   household signs in with their own token. A shared kitchen tablet can use any one person's
+   token, or a token for a "kitchen" Mealie user, so Activity shows who did what.
 
 **Updating:** `docker compose pull && docker compose up -d`.
 **Backups:** back up the `mise-data` volume (it holds a single file, `mise.db`) along with Mealie.
@@ -267,8 +269,8 @@ TrueNAS-specific parts to the Docker Compose steps above.
      installed, so if you add it later, delete the app and install it again. Your data stays in
      the dataset.
 
-4. Open `http://<truenas>:9925` (or its Tailscale name) on your phone, sign in, and *Add to Home
-   Screen*.
+4. Open `http://<truenas>:9925` (or its Tailscale name) in a browser, sign in, and on a phone or
+   tablet *Add to Home Screen*.
 
 **Updating:** with `pull_policy: always`, restarting the app (or Apps → mise → Update) fetches the
 newest image. **Backups:** include the dataset in the same job that backs up Mealie.
@@ -288,7 +290,7 @@ Set these under `environment:` in the Compose file.
 | `MEALIE_VERIFY_TLS` | `true` | Set to `false` to accept any certificate from Mealie, such as a self-signed one |
 | `MEALIE_CA_FILE` | | Path inside the container to a PEM certificate to trust for Mealie. Safer than turning verification off |
 | `MISE_DB_PATH` | `/data/mise.db` | SQLite file |
-| `MISE_SHOPPING_LIST_ID` | | The list Mise's shopping list buttons add to. Empty: the household's only list, or each phone asks once. See [below](#choosing-the-shopping-list) |
+| `MISE_SHOPPING_LIST_ID` | | The list Mise's shopping list buttons add to. Empty: the household's only list, or each device asks once. See [below](#choosing-the-shopping-list) |
 | `MISE_TRIM_LISTS` | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | `600` | How long a checked sign-in token is trusted before asking Mealie again |
@@ -320,7 +322,7 @@ Mise checks Mealie's certificate by default, so a self-signed one fails with
 
 #### Live camera scanning (HTTPS)
 
-Over plain `http://`, phones won't let a web page use the camera directly, so *Scan* opens the
+Over plain `http://`, phones and tablets won't let a web page use the camera directly, so *Scan* opens the
 camera app: take a photo and Mise reads the barcode. Over HTTPS, Scan shows a live camera
 view that reads the barcode as soon as it's in frame.
 
@@ -335,6 +337,10 @@ tailscale serve status   # shows the https://<machine>.<tailnet>.ts.net:8443 add
 ```
 
 Open that address with Tailscale connected, sign in again and add it to the home screen.
+
+On a wall-mounted tablet running a kiosk browser such as Fully Kiosk Browser, also allow camera
+access in the kiosk app's own settings (in Fully: Web Content Settings → Enable Webcam Access),
+or Scan says it can't use the camera.
 
 Lookups send only the barcode number to Open Food Facts, once per product; the answer is kept in
 `mise.db`. If Open Food Facts doesn't know a product, you type the size the first time.
@@ -595,6 +601,6 @@ list, low-stock amounts, barcodes, and Home Assistant over MQTT.
 
 Still to come:
 
-- On-hand flags synced back to Mealie, and live updates between phones.
+- On-hand flags synced back to Mealie, and live updates between devices.
 - Smarter planning: food matching rules, the week's shortfall from the meal plan, use-it-soon,
   what can we cook now, locations and freezer, leftovers.
