@@ -24,8 +24,9 @@ There's nothing to install from an app store.
 - **Checks a recipe.** Each ingredient shows have / need / short, scaled to the servings you
   pick: “Flour: have 2.4 c, need 3 c, short 0.6 c”.
 - **Adds only what's missing to the shopping list.** Shortfalls go to your Mealie shopping list,
-  rounded up to what you'd buy (0.6 c of flour becomes one 2 lb bag). Mealie's own *Add to
-  shopping list* button works too: Mise trims what you already have within a minute.
+  rounded up to what you'd buy (0.6 c of flour becomes one 2 lb bag). You can also use Mealie's
+  own *Add to shopping list* button on a recipe: within a minute, Mise automatically prunes what it
+  added down to only the ingredients you're short on, and only the amounts you're missing.
 - **Takes it out when you cook.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
   recipe's counted ingredients come out of stock, with Undo.
 - **Puts it back when you shop.** Items you check off the shopping list wait on a *Put away*
