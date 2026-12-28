@@ -1740,6 +1740,54 @@
         }
       }
     },
+    "/api/kroger/order/version": {
+      "get": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Order Version",
+        "description": "A value that changes when the order does, to check often without asking Kroger for anything.",
+        "operationId": "kroger_order_version_api_kroger_order_version_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shopping_list_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shopping List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerOrderVersion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kroger/pick": {
       "put": {
         "tags": [
@@ -3059,6 +3107,20 @@
           "lines"
         ],
         "title": "KrogerOrder"
+      },
+      "KrogerOrderVersion": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "KrogerOrderVersion"
       },
       "KrogerPickBody": {
         "properties": {

@@ -1282,7 +1282,8 @@ function addShortfall(slug, servings) {
 // The tab only shows when Mise has Kroger keys. Kroger's API can add to a cart but not
 // read it or check out, so this screen reviews what goes and Kroger's app does the rest.
 
-const shop = { status: null, listId: null, lines: [], picks: {}, sentMsg: "" };
+const shop = { status: null, listId: null, lines: [], picks: {}, sentMsg: "", version: null, loadedAt: 0, busy: false };
+const orderVersion = async (listId) => (await api(`/api/kroger/order/version?shopping_list_id=${encodeURIComponent(listId)}`)).version;
 
 async function loadKroger() {
   try { shop.status = await api("/api/kroger"); } catch { return; }
@@ -1349,7 +1350,8 @@ const lineOn = (l) => shop.picks[l.key].on && !!l.product;
 // A line starts ticked when there's something new to send and the store has it.
 const startOn = (l) => l.pending && !!l.product?.available;
 
-async function renderOrder() {
+// quiet: a refresh nobody asked for, so it only touches the screen if it works and nothing's in the way.
+async function renderOrder(quiet = false) {
   if (!shop.lines.length) view.innerHTML = `<p class="empty">Matching your list to Kroger…</p>`;
   let lists;
   try {
@@ -1361,8 +1363,11 @@ async function renderOrder() {
     }
     if (!shop.listId) { view.innerHTML = `<p class="empty">Make a shopping list in Mealie first.</p>`; return; }
     const asked = shop.listId;
+    const version = await orderVersion(asked);  // read first, so a change during the load shows up as one
     const { lines } = await api(`/api/kroger/order?shopping_list_id=${encodeURIComponent(asked)}`);
-    if (state.tab !== "shop" || asked !== shop.listId) return;
+    if (state.tab !== "shop" || asked !== shop.listId || (quiet && !canRefresh())) return;
+    shop.version = version;
+    shop.loadedAt = Date.now();
     // Keep what was ticked and typed here, unless the line itself changed since.
     const before = shop.picks;
     shop.lines = lines;
@@ -1372,7 +1377,7 @@ async function renderOrder() {
       shop.picks[l.key] = before[l.key]?.sig === sig ? before[l.key] : { sig, on: startOn(l), qty: l.quantity };
     }
   } catch (err) {
-    if (state.tab !== "shop") return;
+    if (state.tab !== "shop" || quiet) return;
     view.innerHTML = `<p class="empty">${esc(err.message)}</p><div class="row-actions"><button class="ghost" id="krAgain">Try again</button>
       <button class="ghost" id="krSettings">Kroger settings</button></div>`;
     $("#krAgain").addEventListener("click", renderShop);
@@ -1479,16 +1484,19 @@ async function sendOrder() {
   const lines = shop.lines.filter(lineOn);
   b.disabled = true;
   b.textContent = "Sending…";
+  shop.busy = true;
   try {
     const res = await api("/api/kroger/order", { method: "POST", body: { lines: lines.map((l) => ({
       name: l.name, upc: l.product.upc, quantity: shop.picks[l.key].qty,
       list_items: l.list_items, again: !l.pending,
     })) } });
+    shop.busy = false;
     shop.sentMsg = res.message;
     shop.lines = []; shop.picks = {};
     await renderShop();
     scrollTo(0, 0);
   } catch (err) {
+    shop.busy = false;
     // A sheet, not a toast: "check your cart before sending again" has to stay until it's read.
     openSheet(`<h2>Not sent</h2><p>${esc(cap(err.message))}.</p><div class="row-actions"><button data-close>OK</button></div>`);
     if (state.tab === "shop" && $("#krSend")) drawTotals();
@@ -1554,9 +1562,34 @@ function openKrogerSettings() {
   });
 }
 
-// Coming back from Kroger's sign-in, which may open in another window.
+// ---- keeping the order fresh ----
+// The list changes in Mealie and on other phones, so look for changes while the order is on screen.
+const SHOP_CHECK_MS = 10_000;
+const SHOP_PRICES_MS = 10 * 60_000;
+const canRefresh = () => !document.hidden && state.tab === "shop" && !!state.token && !shop.busy
+  && $("#sheet").hidden && !!$("#krStore");
+let checking = false;
+
+async function checkOrder(back = false) {
+  if (checking || !canRefresh()) return;
+  checking = true;
+  try {
+    // Prices and stock are only looked up again on coming back: Kroger limits calls per day.
+    if ((back && Date.now() - shop.loadedAt > SHOP_PRICES_MS) || (await orderVersion(shop.listId)) !== shop.version) {
+      await loadKroger();
+      if (!canRefresh()) return;
+      if (shop.status.connected && shop.status.store) await renderOrder(true);
+      else await renderShop();
+    }
+  } catch { /* offline: try again next time */ } finally { checking = false; }
+}
+setInterval(() => checkOrder(), SHOP_CHECK_MS);
+
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && state.tab === "shop" && state.token && shop.status && !shop.status.connected) renderShop();
+  if (document.hidden || state.tab !== "shop" || !state.token || !shop.status) return;
+  // Coming back from Kroger's sign-in, which may open in another window.
+  if (!shop.status.connected) renderShop();
+  else checkOrder(true);
 });
 
 // ---- activity ----------------------------------------------------------

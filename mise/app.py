@@ -808,6 +808,12 @@ def create_app(
         """A shopping list's unchecked items, each with a Kroger product and how many to buy."""
         return {"lines": shop.review(stock, kroger, as_user(user).shopping_items(), shopping_list_id)}
 
+    @app.get("/api/kroger/order/version", **returns(api.KrogerOrderVersion))
+    def kroger_order_version(user: UserDep, shopping_list_id: str) -> dict:
+        """A value that changes when the order does, to check often without asking Kroger for anything."""
+        items = as_user(user).shopping_items()
+        return {"version": shop.version(stock, items, shopping_list_id, kroger.status())}
+
     @app.put("/api/kroger/pick", **returns(api.KrogerPicked))
     def kroger_pick(user: UserDep, body: KrogerPickBody) -> dict:
         """Use this product for a food from now on."""

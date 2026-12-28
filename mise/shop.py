@@ -14,8 +14,10 @@ history (Activity included), and a guess isn't saved until someone says it's rig
 
 from __future__ import annotations
 
+import json
 import math
 import re
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any
@@ -156,6 +158,18 @@ def _groups(stock: StockService, items: list[dict], list_id: str) -> list[dict]:
                            "left": qty - was["quantity"] if was else qty,
                            "pending": was is None or qty > was["quantity"] + 1e-6})
     return list(groups.values())
+
+
+def version(stock: StockService, items: list[dict], list_id: str, status: dict) -> str:
+    """Changes when the Shop screen for this list would, apart from Kroger's own prices and stock.
+
+    Phones ask for this every few seconds, so it never calls Kroger, which limits calls per day.
+    """
+    groups = _groups(stock, items, list_id)
+    keys = {g["key"] for g in groups}
+    picks = {k: p["upc"] for k, p in picked(stock).items() if k in keys}
+    seen = [groups, sorted(picks.items()), status["connected"], status["store"]]
+    return str(uuid.uuid5(uuid.NAMESPACE_OID, json.dumps(seen, sort_keys=True)))
 
 
 # ---- matching --------------------------------------------------------------------
