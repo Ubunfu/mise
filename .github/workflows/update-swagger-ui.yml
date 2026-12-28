@@ -1,0 +1,68 @@
+# Dependabot can't see the copy of Swagger UI in mise/static/swagger-ui, so this checks npm for a
+# newer release every week and opens a pull request with it. Needs the repository setting
+# "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
+name: Update Swagger UI
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: update-swagger-ui
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the latest release if it is newer
+        id: update
+        run: |
+          current=$(awk '{print $2}' mise/static/swagger-ui/VERSION)
+          latest=$(npm view swagger-ui-dist version)
+          [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected version: $latest"; exit 1; }
+          echo "Bundled: $current, latest: $latest"
+          if [ "$current" != "$latest" ]; then
+            scripts/update-swagger-ui.sh "$latest"
+            echo "current=$current" >> "$GITHUB_OUTPUT"
+            echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          fi
+      # GitHub doesn't start CI by itself on pull requests opened by a workflow, so test here first.
+      - uses: actions/setup-python@v5
+        if: steps.update.outputs.latest
+        with:
+          python-version: "3.13"
+      - if: steps.update.outputs.latest
+        run: |
+          pip install -e ".[dev]"
+          pytest -q
+      - name: Open or refresh the pull request
+        if: steps.update.outputs.latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.update.outputs.current }}
+          LATEST: ${{ steps.update.outputs.latest }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch=update-swagger-ui
+          title="Update Swagger UI to $LATEST"
+          body="Updates the bundled Swagger UI from $CURRENT to [$LATEST](https://github.com/swagger-api/swagger-ui/releases/tag/v$LATEST) with \`scripts/update-swagger-ui.sh\`. The tests passed in [the run that opened this]($RUN_URL); CI doesn't start by itself on this pull request."
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add mise/static/swagger-ui
+          git commit -m "$title"
+          gh auth setup-git
+          git push --force origin "$branch"
+          open=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --title "$title" --body "$body"
+          else
+            gh pr create --base main --head "$branch" --title "$title" --body "$body"
+          fi

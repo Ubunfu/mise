@@ -1,0 +1,27 @@
+# Weekly update pull requests. Minor and patch updates arrive together; major ones get their own.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    # pyproject.toml only sets minimums (">=") and there is no lock file, so by default Dependabot
+    # sees nothing to do. This raises each minimum to the version the tests just ran against.
+    versioning-strategy: increase
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # The Python base image in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
