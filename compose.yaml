@@ -16,6 +16,9 @@ services:
       # Mealie on https with a self-signed certificate? Use ONE of these (see README):
       # MEALIE_CA_FILE: "/data/mealie.pem"       #   trust this certificate (copy it into the volume)
       # MEALIE_VERIFY_TLS: "false"               #   or accept any certificate
+      # Kroger pickup cart (optional; see README):
+      # KROGER_CLIENT_ID: ""
+      # KROGER_CLIENT_SECRET: ""
       # Home Assistant over MQTT (optional; see README):
       # MQTT_HOST: "192.168.1.20"                #   your Home Assistant / Mosquitto IP
       # MQTT_USERNAME: "mise"

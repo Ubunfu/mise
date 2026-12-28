@@ -33,6 +33,8 @@ There's nothing to install from an app store.
   screen so you can confirm the amount you actually bought.
 - **Scans barcodes.** Mise looks products up on [Open Food Facts](https://world.openfoodfacts.org)
   and remembers each package size, so the next scan of that product goes straight into stock.
+- **Fills a Kroger pickup cart (optional).** Review your shopping list as Kroger products, then add
+  all or some of it to your cart. You pick a time and pay in Kroger's app.
 - **Works with Home Assistant (optional).** Sensors for low or out foods, things to put away,
   things expiring soon and the shopping list, plus notifications with an Undo button.
 - **Shared by the household.** Everyone signs in with their own Mealie account, sees the same
@@ -283,6 +285,7 @@ Set these under `environment:` in the Compose file.
 | `MISE_TRIM_LISTS` | Optional | `true` | Take what you have enough of off recipes added to a list from Mealie. `false` leaves Mealie's lists alone |
 | `MISE_POLL_SECONDS` | Optional | `60` | How often to check Mealie for “I Made This” and checked-off items. `0` turns automatic updates off |
 | `MISE_SESSION_CACHE_SECONDS` | Optional | `600` | How long a checked sign-in token is trusted before asking Mealie again |
+| `KROGER_CLIENT_ID`, `KROGER_CLIENT_SECRET` | Optional | | Your own keys from Kroger's developer site, for the Shop tab. Empty: no Shop tab. See [Kroger pickup](#kroger-pickup) |
 | `MQTT_HOST` | Optional | | MQTT broker for Home Assistant, e.g. your Home Assistant's IP. Empty: Home Assistant support is off |
 | `MQTT_PORT` | Optional | `1883` | |
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | Optional | | Broker login, if your broker needs one (the Home Assistant Mosquitto app does) |
@@ -384,6 +387,46 @@ or Scan says it can't use the camera.
 
 Lookups send only the barcode number to Open Food Facts, once per product; the answer is kept in
 `mise.db`. If Open Food Facts doesn't know a product, you type the size the first time.
+
+#### Kroger pickup
+
+The **Shop** tab turns a Mealie shopping list into Kroger products and adds them to your pickup
+cart. It uses Kroger's free developer API, so you register your own app with Kroger once:
+
+1. Create an account on [Kroger's developer site](https://developer.kroger.com) (separate from your
+   shopping account) and open **Manage → Apps → Register**.
+2. Fill in the form:
+   - **Name:** anything unique without “Kroger” in it.
+   - **Environment:** Production. It can't be changed later.
+   - **API products:** the public Products, Locations and Cart APIs.
+   - **Web Redirect URL:** the exact address you open Mise at, plus `/api/kroger/callback`, such as
+     `https://nas.example.ts.net:9926/api/kroger/callback`. If you open Mise at more than one
+     address, add each one you'll sign in from.
+3. Copy the client secret straight away, since Kroger shows it only once.
+4. Add both keys to Mise's `environment:` and restart Mise:
+   ```yaml
+   KROGER_CLIENT_ID: "your-client-id"
+   KROGER_CLIENT_SECRET: "your-client-secret"
+   ```
+5. Open the new **Shop** tab, sign in to Kroger and pick your store. One sign-in covers the
+   household: everyone sends to that account's cart.
+
+How it works:
+
+- **Review first.** Each item shows a Kroger product, its price and how many packages cover the
+  amount on your list. Untick what you don't want, change the count, or tap *Change* to pick another
+  product. Nothing is added until you tap *Add to Kroger cart*.
+- **Choosing products.** Mise suggests a product from a barcode you've scanned, or else Kroger's
+  first search result. *Always use this* or *Change* saves your choice for that food.
+- **After sending.** Items stay unchecked on your list, marked *Sent*, and start unticked so nobody
+  adds them twice. Check them off once you have them, and they go to *Put away* as usual.
+- **Finish in Kroger.** Kroger's API can only add to a cart. It can't show the cart, remove things,
+  pick a time or pay. Pickup uses the store selected in your Kroger account, so choose the same
+  store there.
+- **What's stored.** The Kroger sign-in (a token, not your password) is kept unencrypted in
+  `mise.db`; it can add to the cart but not order. *Disconnect Kroger* deletes it. To follow Kroger's
+  [acceptable use rules](https://developer.kroger.com/documentation/public/getting-started/acceptable-use),
+  Mise otherwise saves only your store, the products you choose, and which list items were sent.
 
 #### Open a recipe check from Mealie
 

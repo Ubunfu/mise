@@ -61,7 +61,7 @@ main { padding: 4px 16px 24px; max-width: 640px; margin: 0 auto; }
 
 .tabs {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -282,3 +282,29 @@ button.icon.cart.on, button.cart-text.on { color: var(--ok); }
 button.cart-text.on { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
 .list > li:has(.cart) { gap: 8px; }
 .with-icon { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Shop: the shopping list matched to Kroger products */
+.setup { padding: 16px; margin: 8px 0 14px; }
+.setup h2 { margin: 0; }
+.copyable { display: block; overflow-wrap: anywhere; user-select: all; background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: .85rem; }
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.shop-head select { width: auto; min-width: 0; flex: 0 1 50%; }
+.shop-head .link { min-height: 44px; margin-left: auto; text-align: right; }
+.list-tools .link { min-height: 44px; }
+.shop-list > li { align-items: flex-start; }
+.tick { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -10px 0 -12px; flex: none; }
+.tick input { width: 22px; height: 22px; accent-color: var(--accent); }
+.thumb { width: 44px; height: 44px; flex: none; border-radius: 8px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+span.thumb { background: var(--soft); }
+button.product { display: block; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--ink); font-weight: 400; font-size: .92rem; text-align: left; border-radius: 0; }
+button.product .link { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.list .sub.warn { color: var(--warn); }
+.pkg { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pkg .count { min-width: 24px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wrap { overflow-wrap: anywhere; }
+.send-bar { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); padding: 12px 0; }
+.send-bar button { width: 100%; box-shadow: 0 4px 16px rgba(0, 0, 0, .2); }
+.send-bar button:disabled { opacity: 1; background: var(--soft); color: var(--muted); }
+a.btn { text-decoration: none; display: inline-block; }
+a.btn.small { padding: 6px 12px; font-size: .88rem; white-space: nowrap; }
+button.link.keep { padding: 8px 6px; font-size: inherit; }

@@ -17,7 +17,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
+
+from mise.kroger import Kroger
 
 from .conftest import BUTTER, CUMIN, EGGS, FLOUR, RECIPE, SALT
 from .test_barcodes import photo
@@ -30,6 +33,7 @@ TS = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)?")
 
 def normalize(text: str, ids: dict[str, str]) -> str:
     text = UUID.sub(lambda m: ids.setdefault(m.group(), f"<id{len(ids) + 1}>"), text)
+    text = re.sub(r"(state|code_challenge)=[\w-]+", r"\1=<random>", text)
     return TS.sub("<ts>", text)
 
 
@@ -93,6 +97,19 @@ def scenario(client, fake, off_fake, db):
         ("existing food", "POST", "/api/foods", {"name": "flour"}),
         ("move", "POST", f"/api/foods/{butter}/move", {"name": "Unsalted butter"}),
         ("remove", "DELETE", f"/api/foods/{eggs}", None),
+        ("kroger status", "GET", "/api/kroger", None),
+        ("kroger connect", "POST", "/api/kroger/connect", {"origin": "https://mise.example"}),
+        ("kroger stores", "GET", "/api/kroger/stores?zip=45202", None),
+        ("kroger store", "PUT", "/api/kroger/store", {"store_id": "01400513"}),
+        ("kroger products", "GET", "/api/kroger/products?q=flour", None),
+        ("kroger order", "GET", f"/api/kroger/order?shopping_list_id={fake.lists[0]['id']}", None),
+        ("kroger pick", "PUT", "/api/kroger/pick",
+         {"key": f"food:{flour}", "product": {"upc": "0001111000002", "size": "5 lb"},
+          "shopping_list_id": fake.lists[0]["id"]}),
+        ("kroger send", "POST", "/api/kroger/order",
+         {"lines": [{"name": "Flour", "upc": "0001111000002", "quantity": 1,
+                     "list_items": [{"id": "item-1", "quantity": 1}]}]}),
+        ("kroger disconnect", "DELETE", "/api/kroger/connection", None),
     ]
 
 
@@ -118,6 +135,9 @@ def record(client, fake, off_fake, db) -> list[dict]:
             fake.timeline.append({"id": "made-1", "recipeId": RECIPE["id"], "userId": "u1", "eventType": "comment",
                                   "subject": "Ryan made this", "createdAt": "2999-01-01T00:00:00+00:00",
                                   "householdId": "hh-1"})
+        if label == "kroger send":
+            Kroger(db, "id", "secret")._save("account", {"access_token": "user-1", "expires_at": time.time() + 900,
+                                                         "refresh_token": "r", "user": "Ryan"})
         if isinstance(body, bytes):
             r = client.request(method, path, content=body, headers={"content-type": "image/png"})
         else:

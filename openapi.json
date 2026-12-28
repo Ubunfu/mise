@@ -1405,6 +1405,388 @@
         }
       }
     },
+    "/api/kroger": {
+      "get": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Status",
+        "description": "Whether Kroger is set up, signed in and has a store.",
+        "operationId": "kroger_status_api_kroger_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
+    "/api/kroger/connect": {
+      "post": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Connect",
+        "description": "Start signing in to the household's Kroger account. Open the url it returns.",
+        "operationId": "kroger_connect_api_kroger_connect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KrogerConnectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerConnect"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
+    "/api/kroger/connection": {
+      "delete": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Disconnect",
+        "description": "Forget the household's Kroger sign-in. The store and picked products stay.",
+        "operationId": "kroger_disconnect_api_kroger_connection_delete",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
+    "/api/kroger/stores": {
+      "get": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Stores",
+        "operationId": "kroger_stores_api_kroger_stores_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zip",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Zip"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerStores"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kroger/store": {
+      "put": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Set Store",
+        "description": "The store prices and stock come from.",
+        "operationId": "kroger_set_store_api_kroger_store_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KrogerStoreBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
+    "/api/kroger/products": {
+      "get": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Products",
+        "operationId": "kroger_products_api_kroger_products_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerProducts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kroger/order": {
+      "get": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Order",
+        "description": "A shopping list's unchecked items, each with a Kroger product and how many to buy.",
+        "operationId": "kroger_order_api_kroger_order_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shopping_list_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Shopping List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerOrder"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Send",
+        "description": "Add these lines to the Kroger cart for pickup. You still pick a time and pay in Kroger's app.",
+        "operationId": "kroger_send_api_kroger_order_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KrogerSendBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerSent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kroger/pick": {
+      "put": {
+        "tags": [
+          "Kroger"
+        ],
+        "summary": "Kroger Pick",
+        "description": "Use this product for a food from now on.",
+        "operationId": "kroger_pick_api_kroger_pick_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KrogerPickBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KrogerPicked"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ]
+      }
+    },
     "/api/sync": {
       "post": {
         "tags": [
@@ -2463,6 +2845,538 @@
           "keep_stocked"
         ],
         "title": "KeepStockedBody"
+      },
+      "KrogerConnect": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Kroger's sign-in page."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "KrogerConnect"
+      },
+      "KrogerConnectBody": {
+        "properties": {
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "origin"
+        ],
+        "title": "KrogerConnectBody"
+      },
+      "KrogerLine": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "list_text": {
+            "type": "string",
+            "title": "List Text",
+            "description": "What the shopping list says."
+          },
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "description": "What Mise would search Kroger for."
+          },
+          "pending": {
+            "type": "boolean",
+            "title": "Pending",
+            "description": "False once all of it has been sent."
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KrogerSentBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KrogerProduct"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "picked",
+                  "scanned",
+                  "search"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match",
+            "description": "picked before, matched from a scanned barcode, or Kroger's first search result."
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity",
+            "description": "Packages to buy."
+          },
+          "list_items": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerListItem-Output"
+            },
+            "type": "array",
+            "title": "List Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "list_text",
+          "search",
+          "pending",
+          "sent",
+          "product",
+          "match",
+          "quantity",
+          "list_items"
+        ],
+        "title": "KrogerLine",
+        "description": "One food (or line of text) on the shopping list."
+      },
+      "KrogerLineBody": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Name"
+          },
+          "upc": {
+            "type": "string",
+            "pattern": "^\\d{13}$",
+            "title": "Upc"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 99.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "list_items": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerListItem-Input"
+            },
+            "type": "array",
+            "title": "List Items"
+          },
+          "again": {
+            "type": "boolean",
+            "title": "Again",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "upc",
+          "quantity",
+          "list_items"
+        ],
+        "title": "KrogerLineBody"
+      },
+      "KrogerListItem-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "quantity"
+        ],
+        "title": "KrogerListItem"
+      },
+      "KrogerListItem-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "quantity"
+        ],
+        "title": "KrogerListItem"
+      },
+      "KrogerOrder": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "KrogerOrder"
+      },
+      "KrogerPickBody": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 600,
+            "pattern": "^(food|text):.",
+            "title": "Key"
+          },
+          "product": {
+            "$ref": "#/components/schemas/KrogerProductBody"
+          },
+          "shopping_list_id": {
+            "type": "string",
+            "title": "Shopping List Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "product",
+          "shopping_list_id"
+        ],
+        "title": "KrogerPickBody"
+      },
+      "KrogerPicked": {
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity",
+            "description": "Packages to buy of the new product."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "quantity"
+        ],
+        "title": "KrogerPicked"
+      },
+      "KrogerProduct": {
+        "properties": {
+          "upc": {
+            "type": "string",
+            "title": "Upc"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "brand": {
+            "type": "string",
+            "title": "Brand"
+          },
+          "size": {
+            "type": "string",
+            "title": "Size",
+            "description": "As Kroger writes it: \"16 oz\", \"12 ct\"."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price",
+            "description": "Today's price at your store, on sale or not."
+          },
+          "regular_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regular Price"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "In stock for pickup at your store."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "upc",
+          "description",
+          "brand",
+          "size",
+          "price",
+          "regular_price",
+          "image",
+          "available"
+        ],
+        "title": "KrogerProduct"
+      },
+      "KrogerProductBody": {
+        "properties": {
+          "upc": {
+            "type": "string",
+            "pattern": "^\\d{13}$",
+            "title": "Upc"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "size": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Size",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "upc"
+        ],
+        "title": "KrogerProductBody"
+      },
+      "KrogerProducts": {
+        "properties": {
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerProduct"
+            },
+            "type": "array",
+            "title": "Products"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "products"
+        ],
+        "title": "KrogerProducts"
+      },
+      "KrogerSendBody": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerLineBody"
+            },
+            "type": "array",
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "KrogerSendBody"
+      },
+      "KrogerSent": {
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "title": "Sent"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sent",
+          "message"
+        ],
+        "title": "KrogerSent"
+      },
+      "KrogerSentBy": {
+        "properties": {
+          "user": {
+            "type": "string",
+            "title": "User"
+          },
+          "ts": {
+            "type": "string",
+            "title": "Ts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user",
+          "ts"
+        ],
+        "title": "KrogerSentBy"
+      },
+      "KrogerStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "KROGER_CLIENT_ID and KROGER_CLIENT_SECRET are set."
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected",
+            "description": "A Kroger account is signed in."
+          },
+          "connected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected By"
+          },
+          "store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KrogerStore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "callback_path": {
+            "type": "string",
+            "title": "Callback Path",
+            "description": "Register Mise's address plus this as the Kroger app's redirect URI."
+          },
+          "cart_url": {
+            "type": "string",
+            "title": "Cart Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "configured",
+          "connected",
+          "connected_by",
+          "store",
+          "callback_path",
+          "cart_url"
+        ],
+        "title": "KrogerStatus"
+      },
+      "KrogerStore": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address"
+        ],
+        "title": "KrogerStore"
+      },
+      "KrogerStoreBody": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "title": "Store Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id"
+        ],
+        "title": "KrogerStoreBody"
+      },
+      "KrogerStores": {
+        "properties": {
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/KrogerStore"
+            },
+            "type": "array",
+            "title": "Stores"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stores"
+        ],
+        "title": "KrogerStores"
       },
       "ListFoodBody": {
         "properties": {
@@ -4610,6 +5524,10 @@
     {
       "name": "Barcodes",
       "description": "Decoding photos and remembering which food a barcode is."
+    },
+    {
+      "name": "Kroger",
+      "description": "Matching the shopping list to Kroger products and adding them to a pickup cart."
     },
     {
       "name": "Activity",

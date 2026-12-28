@@ -298,5 +298,59 @@
   "request": "DELETE /api/foods/<id3>",
   "status": 200,
   "body": "{\"event\":{\"id\":25,\"ts\":\"<ts>\",\"user\":\"Ryan\",\"kind\":\"settings\",\"summary\":\"Removed Egg from the pantry\",\"changes\":[],\"undoes\":null,\"undone_by\":null,\"can_undo\":false},\"barcodes\":0}"
+ },
+ {
+  "label": "kroger status",
+  "request": "GET /api/kroger",
+  "status": 200,
+  "body": "{\"configured\":true,\"connected\":false,\"connected_by\":null,\"store\":null,\"callback_path\":\"/api/kroger/callback\",\"cart_url\":\"https://www.kroger.com/cart\"}"
+ },
+ {
+  "label": "kroger connect",
+  "request": "POST /api/kroger/connect",
+  "status": 200,
+  "body": "{\"url\":\"https://api.kroger.com/v1/connect/oauth2/authorize?scope=cart.basic%3Awrite&response_type=code&client_id=id&redirect_uri=https%3A%2F%2Fmise.example%2Fapi%2Fkroger%2Fcallback&state=<random>&code_challenge=<random>&code_challenge_method=S256\"}"
+ },
+ {
+  "label": "kroger stores",
+  "request": "GET /api/kroger/stores?zip=45202",
+  "status": 200,
+  "body": "{\"stores\":[{\"id\":\"01400513\",\"name\":\"Kroger - Downtown\",\"address\":\"100 Main St, Cincinnati, OH 45202\"}]}"
+ },
+ {
+  "label": "kroger store",
+  "request": "PUT /api/kroger/store",
+  "status": 200,
+  "body": "{\"configured\":true,\"connected\":false,\"connected_by\":null,\"store\":{\"id\":\"01400513\",\"name\":\"Kroger - Downtown\",\"address\":\"100 Main St, Cincinnati, OH 45202\"},\"callback_path\":\"/api/kroger/callback\",\"cart_url\":\"https://www.kroger.com/cart\"}"
+ },
+ {
+  "label": "kroger products",
+  "request": "GET /api/kroger/products?q=flour",
+  "status": 200,
+  "body": "{\"products\":[{\"upc\":\"0001111000002\",\"description\":\"Kroger Flour 5 lb\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":2.99,\"regular_price\":3.49,\"image\":\"https://img.example/0001111000002\",\"available\":true},{\"upc\":\"0001111000001\",\"description\":\"Kroger Flour out of stock\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":1.99,\"regular_price\":1.99,\"image\":\"https://img.example/0001111000001\",\"available\":false}]}"
+ },
+ {
+  "label": "kroger order",
+  "request": "GET /api/kroger/order?shopping_list_id=<id11>",
+  "status": 200,
+  "body": "{\"lines\":[{\"key\":\"food:<id6>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id14>\",\"quantity\":1.0}]},{\"key\":\"food:<id2>\",\"name\":\"1\",\"list_text\":\"1 + 4.0\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id15>\",\"quantity\":1.0},{\"id\":\"<id16>\",\"quantity\":4.0}]},{\"key\":\"food:<id3>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id17>\",\"quantity\":1.0}]}]}"
+ },
+ {
+  "label": "kroger pick",
+  "request": "PUT /api/kroger/pick",
+  "status": 200,
+  "body": "{\"quantity\":1}"
+ },
+ {
+  "label": "kroger send",
+  "request": "POST /api/kroger/order",
+  "status": 200,
+  "body": "{\"sent\":1,\"message\":\"Added 1 item to your Kroger cart\"}"
+ },
+ {
+  "label": "kroger disconnect",
+  "request": "DELETE /api/kroger/connection",
+  "status": 200,
+  "body": "{\"configured\":true,\"connected\":false,\"connected_by\":null,\"store\":{\"id\":\"01400513\",\"name\":\"Kroger - Downtown\",\"address\":\"100 Main St, Cincinnati, OH 45202\"},\"callback_path\":\"/api/kroger/callback\",\"cart_url\":\"https://www.kroger.com/cart\"}"
  }
 ]

@@ -194,6 +194,31 @@ MIGRATIONS: list[str] = [
     -- recipes still flag them short. Every food starts out kept stocked.
     ALTER TABLE food_settings ADD COLUMN keep_stocked INTEGER NOT NULL DEFAULT 1;
     """,
+    """
+    -- The household's Kroger sign-in ("account") and chosen store ("store"), as JSON.
+    CREATE TABLE kroger_state (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+
+    -- The Kroger product someone chose for a food ("food:<Mealie id>"), or for a list line
+    -- without one ("text:<line>"). Kroger's rules for its API say not to store data about what
+    -- went in a cart or what was searched for, so no prices, quantities or guesses here.
+    CREATE TABLE kroger_product (
+        item_key TEXT PRIMARY KEY,
+        upc TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT ''
+    );
+
+    -- Shopping list items marked as sent to Kroger, until they're checked off in Mealie.
+    -- About the list, not the cart: no products here.
+    CREATE TABLE kroger_sent (
+        item_id TEXT PRIMARY KEY,           -- Mealie shopping list item id
+        quantity REAL NOT NULL,             -- the item's quantity then: Mealie may add to it later
+        user TEXT NOT NULL,
+        ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+    """,
 ]
 
 
