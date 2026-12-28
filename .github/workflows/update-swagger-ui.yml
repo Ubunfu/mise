@@ -34,7 +34,7 @@ jobs:
             echo "latest=$latest" >> "$GITHUB_OUTPUT"
           fi
       # GitHub doesn't start CI by itself on pull requests opened by a workflow, so test here first.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: steps.update.outputs.latest
         with:
           python-version: "3.13"
