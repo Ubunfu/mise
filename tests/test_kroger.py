@@ -140,6 +140,31 @@ def test_a_picked_product_is_remembered(client, shopping, kroger_fake):
     assert line["product"]["description"] == "Big flour" and line["product"]["available"] is False
 
 
+def test_version_changes_with_the_order(client, shopping, fake, kroger_fake):
+    def version():
+        return client.get("/api/kroger/order/version", params={"shopping_list_id": shopping}).json()["version"]
+
+    line = order(client, shopping)["Flour"]
+    seen = [version()]
+    assert version() == seen[0]
+    fake.items[4]["quantity"] = 9  # on another list
+    assert version() == seen[0]
+    fake.items[0]["quantity"] = 3
+    seen.append(version())
+    fake.items.append(item("i-new", shopping, EGGS, 1))
+    seen.append(version())
+    fake.items[1]["checked"] = True
+    seen.append(version())
+    send(client, line_body(line))
+    seen.append(version())
+    body = {"upc": "0001111000002", "description": "Flour", "size": "5 lb"}
+    client.put("/api/kroger/pick", json={"key": line["key"], "product": body, "shopping_list_id": shopping})
+    seen.append(version())
+    client.delete("/api/kroger/connection")
+    seen.append(version())
+    assert len(set(seen)) == len(seen)
+
+
 # ---- sending ----------------------------------------------------------------------
 
 

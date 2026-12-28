@@ -425,6 +425,8 @@ How it works:
   costs from its average weight and marks the price as an estimate. You pay for the actual weight.
 - **Choosing products.** Mise suggests a product from a barcode you've scanned, or else Kroger's
   first search result. *Always use this* or *Change* saves your choice for that food.
+- **Stays current.** While the Shop tab is open, changes to the list, from Mealie or another phone,
+  show up within about 10 seconds. What you've ticked and counted stays.
 - **After sending.** Items stay unchecked on your list, marked *Sent*, and start unticked so nobody
   adds them twice. Check them off once you have them, and they go to *Put away* as usual.
 - **Finish in Kroger.** Kroger's API can only add to a cart. It can't show the cart, remove things,

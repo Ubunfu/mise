@@ -306,6 +306,12 @@
   "body": "{\"configured\":true,\"connected\":false,\"connected_by\":null,\"store\":null,\"callback_path\":\"/api/kroger/callback\",\"cart_url\":\"https://www.kroger.com/cart\"}"
  },
  {
+  "label": "kroger order version",
+  "request": "GET /api/kroger/order/version?shopping_list_id=<id11>",
+  "status": 200,
+  "body": "{\"version\":\"<id14>\"}"
+ },
+ {
   "label": "kroger connect",
   "request": "POST /api/kroger/connect",
   "status": 200,
@@ -333,7 +339,7 @@
   "label": "kroger order",
   "request": "GET /api/kroger/order?shopping_list_id=<id11>",
   "status": 200,
-  "body": "{\"lines\":[{\"key\":\"food:<id6>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id14>\",\"quantity\":1.0}]},{\"key\":\"food:<id2>\",\"name\":\"1\",\"list_text\":\"1 + 4.0\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id15>\",\"quantity\":1.0},{\"id\":\"<id16>\",\"quantity\":4.0}]},{\"key\":\"food:<id3>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id17>\",\"quantity\":1.0}]}]}"
+  "body": "{\"lines\":[{\"key\":\"food:<id6>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id15>\",\"quantity\":1.0}]},{\"key\":\"food:<id2>\",\"name\":\"1\",\"list_text\":\"1 + 4.0\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id16>\",\"quantity\":1.0},{\"id\":\"<id17>\",\"quantity\":4.0}]},{\"key\":\"food:<id3>\",\"name\":\"1\",\"list_text\":\"1\",\"search\":\"\",\"pending\":true,\"sent\":null,\"product\":null,\"match\":null,\"quantity\":1,\"list_items\":[{\"id\":\"<id18>\",\"quantity\":1.0}]}]}"
  },
  {
   "label": "kroger pick",

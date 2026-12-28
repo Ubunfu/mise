@@ -518,6 +518,10 @@ class KrogerOrder(Model):
     lines: list[KrogerLine]
 
 
+class KrogerOrderVersion(Model):
+    version: str
+
+
 class KrogerPicked(Model):
     quantity: int = Field(description="Packages to buy of the new product.")
 

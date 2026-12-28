@@ -98,6 +98,8 @@ def scenario(client, fake, off_fake, db):
         ("move", "POST", f"/api/foods/{butter}/move", {"name": "Unsalted butter"}),
         ("remove", "DELETE", f"/api/foods/{eggs}", None),
         ("kroger status", "GET", "/api/kroger", None),
+        ("kroger order version", "GET",
+         f"/api/kroger/order/version?shopping_list_id={fake.lists[0]['id']}", None),
         ("kroger connect", "POST", "/api/kroger/connect", {"origin": "https://mise.example"}),
         ("kroger stores", "GET", "/api/kroger/stores?zip=45202", None),
         ("kroger store", "PUT", "/api/kroger/store", {"store_id": "01400513"}),
