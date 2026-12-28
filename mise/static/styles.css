@@ -275,12 +275,12 @@ button.icon.unstock:active { background: var(--soft); }
 .row-actions.left > * { flex: 0 1 auto; }
 button.danger { color: var(--bad); border-color: var(--bad); }
 
-/* Cart button: puts one food on the Mealie shopping list. Quiet until tapped. */
-button.icon.cart { width: 36px; height: 36px; flex: none; background: transparent; color: var(--muted); margin-right: -6px; }
-button.icon.cart:active { background: var(--soft); }
-button.icon.cart.on, button.cart-text.on { color: var(--ok); }
-button.cart-text.on { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
-.list > li:has(.cart) { gap: 8px; }
+/* List button: puts one food on the Mealie shopping list. Quiet until tapped. */
+button.icon.to-list { width: 36px; height: 36px; flex: none; background: transparent; color: var(--muted); margin-right: -6px; }
+button.icon.to-list:active { background: var(--soft); }
+button.icon.to-list.on, button.to-list-text.on { color: var(--ok); }
+button.to-list-text.on { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.list > li:has(.to-list) { gap: 8px; }
 .with-icon { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Shop: the shopping list matched to Kroger products */

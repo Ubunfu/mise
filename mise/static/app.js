@@ -303,19 +303,20 @@ function amountText(value, unit) {
 const CAMERA = `<span aria-hidden="true">📷</span>`;
 const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5h2.2l2.4 10a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8l1.1-4.6M5.4 8.5h7.1"/><circle cx="8.8" cy="19.3" r="1.4"/><circle cx="15.8" cy="19.3" r="1.4"/><path d="M19 1.2v5.4M16.3 3.9h5.4" stroke-width="2.2"/></svg>`;
-const CART_ON = CART.replace(/<path d="M19 1\.2[^>]*>/, '<path d="M15.6 4l2.4 2.4 4.3-4.8" stroke-width="2.4"/>');
-const cartBtn = (attrs, label, listed) => {
+// A list, not a cart: these put a food on the Mealie shopping list. Carts mean Kroger's (the Shop tab).
+const LIST_ADD = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h17M3 12h8.5M3 18.5h7"/><path d="M17.5 11.5v8M13.5 15.5h8" stroke-width="2.2"/></svg>`;
+const LIST_ON = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5h17M3 12h8.5M3 18.5h7"/><path d="M13.6 16l3 3 5-6.2" stroke-width="2.4"/></svg>`;
+const listBtn = (attrs, label, listed) => {
   const title = listed ? `On the shopping list: ${listed.join(", ")}` : label;
-  return `<button class="icon cart${listed ? " on" : ""}" ${attrs} data-label="${esc(label)}" aria-label="${esc(title)}" title="${esc(title)}">${listed ? CART_ON : CART}</button>`;
+  return `<button class="icon to-list${listed ? " on" : ""}" ${attrs} data-label="${esc(label)}" aria-label="${esc(title)}" title="${esc(title)}">${listed ? LIST_ON : LIST_ADD}</button>`;
 };
 
-// What's on the Mealie shopping lists now, so a cart shows green with a check: { foods: {id: [text]}, notes: [text] }.
+// What's on the Mealie shopping lists now, so its list button shows green with a check: { foods: {id: [text]}, notes: [text] }.
 const onList = { foods: {}, notes: [] };
 let onListAt = 0;
 async function loadOnList() {
   if (Date.now() - onListAt < 15000) return;  // typing a search shouldn't ask Mealie on every pause
-  try { Object.assign(onList, await api("/api/shopping-list")); onListAt = Date.now(); } catch { /* carts just stay plain */ }
+  try { Object.assign(onList, await api("/api/shopping-list")); onListAt = Date.now(); } catch { /* the buttons just stay plain */ }
 }
 const listedFood = (id) => onList.foods[id]?.length ? onList.foods[id] : null;
 const listedText = (text) => {
@@ -741,7 +742,7 @@ function foodRow(f, urgent = false) {
   const skip = urgent ? `<button class="icon unstock" data-unstock="${f.food_id}" aria-label="Don’t restock ${esc(f.food_name)}"
     title="Don’t restock">${UNSTOCK}</button>` : "";
   return `<li><button class="row" data-food="${f.food_id}"><div class="name">${esc(f.food_name)}</div>
-    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${skip}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
+    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${skip}${listBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
 }
 
 // Bell with a line through it: stop nagging about this food.
@@ -758,15 +759,15 @@ async function setKeepStocked(foodId, name, keep, { undoable = true } = {}) {
   } catch (err) { toast(err.message); return false; }
 }
 
-// "Add 1 dozen to shopping list": what the pantry's cart button puts on.
+// "Add 1 dozen to shopping list": what the pantry's list button puts on.
 function listLabel(f) {
   const size = f.tracking === "quantity" && f.package_label;
   return size ? `Add 1 ${/^\d/.test(size) ? "× " : ""}${size} to shopping list` : "Add to shopping list";
 }
-const listFood = (foodId, btn) => cartTap(btn, () => toList(`/api/foods/${foodId}/shopping-list`, {}, btn, foodId));
+const listFood = (foodId, btn) => listTap(btn, () => toList(`/api/foods/${foodId}/shopping-list`, {}, btn, foodId));
 
-// A green cart says what's already on the list and offers to add more; a plain one adds.
-function cartTap(btn, add) {
+// A green button says what's already on the list and offers to add more; a plain one adds.
+function listTap(btn, add) {
   const listed = btn?.classList.contains("on") && (listedFood(btn.dataset.listFood) || listedText(btn.dataset.listText || ""));
   if (!listed) return add();
   toast(`Already on the shopping list: ${listed.join(", ")}`, null, { label: "Add more", run: add });
@@ -815,7 +816,7 @@ async function openFood(foodId, { fresh = false } = {}) {
         <button class="ghost" data-act="set">Set to this</button>
       </div>` : st.tracking === "presence" ? `
       <div class="row-actions"><button data-act="${st.have ? "use" : "add"}">${st.have ? "Mark as out" : "Mark as on hand"}</button></div>` : ""}
-    <div class="row-actions left"><button class="ghost small with-icon cart-text${listedFood(foodId) ? " on" : ""}" id="toList" data-list-food="${foodId}">${listedFood(foodId) ? `${CART_ON} On the shopping list` : `${CART} ${esc(listLabel(s))}`}</button></div>
+    <div class="row-actions left"><button class="ghost small with-icon to-list-text${listedFood(foodId) ? " on" : ""}" id="toList" data-list-food="${foodId}">${listedFood(foodId) ? `${LIST_ON} On the shopping list` : `${LIST_ADD} ${esc(listLabel(s))}`}</button></div>
 
     <label for="ftype">Food type</label>
     <select id="ftype">
@@ -1202,7 +1203,7 @@ async function renderCheck(slug, servings) {
   view.querySelectorAll("[data-food]").forEach((el) => el.addEventListener("click", () => openFood(el.dataset.food)));
   $("#shortfall")?.addEventListener("click", () => addShortfall(slug, c.servings));
   view.querySelectorAll("[data-list-food], [data-list-text]").forEach((el) => el.addEventListener("click", () =>
-    cartTap(el, () => toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
+    listTap(el, () => toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
       servings: c.servings || null, food_id: el.dataset.listFood || null, text: el.dataset.listText || null,
     }, el))));
   $("#madeit").addEventListener("click", async () => {
@@ -1224,7 +1225,7 @@ function lineRow(l) {
   const what = l.food_id ? `data-list-food="${l.food_id}"` : `data-list-text="${esc(l.food_name)}"`;
   const label = l.food_id && l.need_text ? `Add ${l.need_text} ${l.food_name} to shopping list` : `Add ${l.food_name} to shopping list`;
   return `<li>${l.food_id ? `<button class="row" data-food="${l.food_id}">${inner}</button>` : `<div class="grow">${inner}</div>`}
-    <span class="pill ${l.status}">${LABEL[l.status]}</span>${cartBtn(what, label, l.food_id ? listedFood(l.food_id) : listedText(l.food_name))}</li>`;
+    <span class="pill ${l.status}">${LABEL[l.status]}</span>${listBtn(what, label, l.food_id ? listedFood(l.food_id) : listedText(l.food_name))}</li>`;
 }
 
 // The shopping list to add to: the one this phone picked, the server's default, or ask.
@@ -1254,7 +1255,7 @@ function toList(path, body, btn) {
   });
 }
 
-// Turn a cart (and any other cart for the same food on screen) green after adding.
+// Turn a list button (and any other for the same food on screen) green after adding.
 function markListed(btn, items) {
   const id = btn.dataset.listFood;
   const text = btn.dataset.listText;
@@ -1263,9 +1264,9 @@ function markListed(btn, items) {
   const same = id ? document.querySelectorAll(`[data-list-food="${CSS.escape(id)}"]`) : [btn];
   same.forEach((b) => {
     b.classList.add("on");
-    if (b.classList.contains("cart-text")) b.innerHTML = `${CART_ON} On the shopping list`;
+    if (b.classList.contains("to-list-text")) b.innerHTML = `${LIST_ON} On the shopping list`;
     else {
-      b.innerHTML = CART_ON;
+      b.innerHTML = LIST_ON;
       const title = `On the shopping list: ${(id ? onList.foods[id] : [text]).join(", ")}`;
       b.title = title; b.setAttribute("aria-label", title);
     }

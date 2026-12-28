@@ -95,9 +95,9 @@ browser (phone, tablet, computer) ──► Mise :9925 ──► Mealie API (/ap
 - **Shortfall button.** On a recipe in Mise's Recipes tab, *Add N to shopping list* (shown only
   when something is short or out) adds only what's missing. Mealie merges it into an existing line
   for the same food instead of adding a duplicate.
-- **One food at a time.** The cart button on any pantry row puts that food on the list: counted
+- **One food at a time.** The list button on any pantry row puts that food on the list: counted
   foods as one of their usual size, have/out foods and staples with no amount. On a recipe, each
-  ingredient's cart button adds the amount the recipe calls for, even if you have it. A cart turns
+  ingredient's list button adds the amount the recipe calls for, even if you have it. It turns
   green with a check when that food is already on one of the household's lists; tapping it says
   what's there and offers *Add more*.
 - **Mealie's own button.** When anyone adds a recipe to a list in Mealie, Mise takes off what you

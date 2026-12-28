@@ -883,7 +883,7 @@
           "Recipes"
         ],
         "summary": "On The List",
-        "description": "What's on the household's shopping lists now (unchecked), by food, for the green cart buttons.",
+        "description": "What's on the household's shopping lists now (unchecked), by food, for the green list buttons.",
         "operationId": "on_the_list_api_shopping_list_get",
         "responses": {
           "200": {

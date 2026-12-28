@@ -646,7 +646,7 @@ def create_app(
 
     @app.get("/api/shopping-list", **returns(api.OnTheList))
     def on_the_list(user: UserDep) -> dict:
-        """What's on the household's shopping lists now (unchecked), by food, for the green cart buttons."""
+        """What's on the household's shopping lists now (unchecked), by food, for the green list buttons."""
         foods: dict[str, list[str]] = {}
         notes: list[str] = []
         for item in as_user(user).shopping_items():
