@@ -264,6 +264,26 @@ class KrogerSendBody(BaseModel):
     lines: list[KrogerLineBody]
 
 
+REVALIDATE = {"Cache-Control": "no-cache"}
+"""Browsers may keep a copy but must check it's current: a page and a stylesheet from different versions don't fit."""
+
+
+class WebFiles(StaticFiles):
+    def file_response(self, *args: Any, **kwargs: Any) -> Any:
+        response = super().file_response(*args, **kwargs)
+        response.headers.update(REVALIDATE)
+        return response
+
+
+def index_html() -> str:
+    """The app's page, linking its files by content, so a copy kept from an older version is never used."""
+    page = (STATIC / "index.html").read_text(encoding="utf-8")
+    for name in ("styles.css", "app.js"):
+        digest = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:12]
+        page = page.replace(f'"/static/{name}"', f'"/static/{name}?v={digest}"')
+    return page
+
+
 def returns(model: type[BaseModel]) -> dict[str, Any]:
     """Document a route's 200 response as `model` without serializing through it.
 
@@ -985,20 +1005,21 @@ def create_app(
 
     # ---- web app ---------------------------------------------------------
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    page = index_html()
+    app.mount("/static", WebFiles(directory=STATIC), name="static")
 
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def manifest() -> Any:
-        return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
+        return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json", headers=REVALIDATE)
 
     @app.get("/sw.js", include_in_schema=False)
     def sw() -> Any:
-        return FileResponse(STATIC / "sw.js", media_type="text/javascript")
+        return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers=REVALIDATE)
 
     @app.get("/{path:path}", include_in_schema=False)
     def index(path: str) -> Any:
         if path.startswith("api/"):
             raise HTTPException(404)
-        return FileResponse(STATIC / "index.html")
+        return HTMLResponse(page, headers=REVALIDATE)
 
     return app
