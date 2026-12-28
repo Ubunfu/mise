@@ -396,12 +396,17 @@ cart. It uses Kroger's free developer API, so you register your own app with Kro
 1. Create an account on [Kroger's developer site](https://developer.kroger.com) (separate from your
    shopping account) and open **Manage → Apps → Register**.
 2. Fill in the form:
-   - **Name:** anything unique without “Kroger” in it.
+   - **Name:** something no other app uses, without “Kroger” in it. “Mise” on its own is taken, so
+     try “Mise” plus your initials.
    - **Environment:** Production. It can't be changed later.
    - **API products:** the public Products, Locations and Cart APIs.
    - **Web Redirect URL:** the exact address you open Mise at, plus `/api/kroger/callback`, such as
      `https://nas.example.ts.net:9926/api/kroger/callback`. If you open Mise at more than one
      address, add each one you'll sign in from.
+   - **Homepage and logo:** optional. If you fill them in, use the same domain as the redirect URL.
+
+   If registering fails with only “403 Forbidden”, the name is probably taken or the logo is on a
+   different domain.
 3. Copy the client secret straight away, since Kroger shows it only once.
 4. Add both keys to Mise's `environment:` and restart Mise:
    ```yaml
