@@ -125,6 +125,11 @@ class Syncer:
         """Held during a pass. Hold it to add to a list and mark_added() before Mise looks."""
         return self._run_lock
 
+    @property
+    def watching_lists(self) -> bool:
+        """Whether checked-off items go in the put-away tray (they do from the second pass on)."""
+        return self._get("lists_started") is not None
+
     def mark_added(self, items: list[dict]) -> None:
         """Items Mise itself just put on a list: already only what's short, so never trimmed."""
         trim.mark_seen(self.stock, items)

@@ -854,7 +854,7 @@
     "/api/shopping-lists": {
       "get": {
         "tags": [
-          "Recipes"
+          "Shopping list"
         ],
         "summary": "Shopping Lists",
         "operationId": "shopping_lists_api_shopping_lists_get",
@@ -880,7 +880,7 @@
     "/api/shopping-list": {
       "get": {
         "tags": [
-          "Recipes"
+          "Shopping list"
         ],
         "summary": "On The List",
         "description": "What's on the household's shopping lists now (unchecked), by food, for the green list buttons.",
@@ -902,6 +902,367 @@
             "MealieToken": []
           }
         ]
+      }
+    },
+    "/api/shopping-lists/suggest": {
+      "get": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Suggest",
+        "description": "Foods matching what's typed so far, with any amount in front of it split off.",
+        "operationId": "list_suggest_api_shopping_lists_suggest_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 300,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrocerySuggestions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping-lists/{list_id}/items": {
+      "get": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Items",
+        "operationId": "list_items_api_shopping_lists__list_id__items_get",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Add",
+        "description": "Add a food, or anything else as a line of text. A food with no amount goes on as what you usually buy.",
+        "operationId": "list_add_api_shopping_lists__list_id__items_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddToListBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list after a change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping-items/{item_id}": {
+      "put": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Edit",
+        "description": "Check an item off, or change its amount, note or list. Returns the list it was on.",
+        "operationId": "list_edit_api_shopping_items__item_id__put",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditListItemBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list after a change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Delete",
+        "operationId": "list_delete_api_shopping_items__item_id__delete",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list after a change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping-lists/{list_id}/checked": {
+      "delete": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Clear Checked",
+        "description": "Delete everything checked off. It still goes to Put away.",
+        "operationId": "list_clear_checked_api_shopping_lists__list_id__checked_delete",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list after a change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shopping-lists/{list_id}/restore": {
+      "post": {
+        "tags": [
+          "Shopping list"
+        ],
+        "summary": "List Restore",
+        "description": "Undo a delete made in Mise since it last started.",
+        "operationId": "list_restore_api_shopping_lists__list_id__restore_post",
+        "security": [
+          {
+            "MealieToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "List Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list after a change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroceryChange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/foods/{food_id}/shopping-list": {
@@ -2091,6 +2452,29 @@
         "type": "object",
         "title": "AddBody"
       },
+      "AddToListBody": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Text",
+            "default": ""
+          },
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          }
+        },
+        "type": "object",
+        "title": "AddToListBody"
+      },
       "Barcode": {
         "properties": {
           "code": {
@@ -2534,6 +2918,71 @@
         ],
         "title": "DecodedBarcodes"
       },
+      "EditListItemBody": {
+        "properties": {
+          "checked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          }
+        },
+        "type": "object",
+        "title": "EditListItemBody",
+        "description": "Only what's given changes."
+      },
       "Event": {
         "properties": {
           "id": {
@@ -2848,6 +3297,193 @@
           "types"
         ],
         "title": "FoodTypes"
+      },
+      "GroceryChange": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroceryItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Still to buy, in food type order."
+          },
+          "checked": {
+            "items": {
+              "$ref": "#/components/schemas/GroceryItem"
+            },
+            "type": "array",
+            "title": "Checked",
+            "description": "Checked off, newest first."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What went on, for a toast. Empty if the list shows it well enough."
+          },
+          "undo": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Undo",
+            "description": "Deleted item ids, for the restore call."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "checked",
+          "message",
+          "undo"
+        ],
+        "title": "GroceryChange",
+        "description": "The list after a change."
+      },
+      "GroceryItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The food, or the line as written."
+          },
+          "food_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Food Id"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "\"2 lb\", \"1 box\", or empty."
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "Empty for a line that isn't linked to a food; its text is the name."
+          },
+          "checked": {
+            "type": "boolean",
+            "title": "Checked"
+          },
+          "food_type": {
+            "type": "string",
+            "title": "Food Type",
+            "description": "What to group it under."
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock",
+            "description": "What the pantry has: \"have 3 eggs\", \"have it\", \"staple\", or null."
+          },
+          "warning": {
+            "type": "boolean",
+            "title": "Warning",
+            "description": "Mise can't convert its unit, so it hasn't been checked against stock."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "food_id",
+          "amount",
+          "note",
+          "checked",
+          "food_type",
+          "in_stock",
+          "warning"
+        ],
+        "title": "GroceryItem",
+        "description": "One line of a shopping list."
+      },
+      "GroceryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GroceryItem"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Still to buy, in food type order."
+          },
+          "checked": {
+            "items": {
+              "$ref": "#/components/schemas/GroceryItem"
+            },
+            "type": "array",
+            "title": "Checked",
+            "description": "Checked off, newest first."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "checked"
+        ],
+        "title": "GroceryList"
+      },
+      "GrocerySuggestion": {
+        "properties": {
+          "food_id": {
+            "type": "string",
+            "title": "Food Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "The amount typed in front of the name."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "food_id",
+          "name",
+          "amount"
+        ],
+        "title": "GrocerySuggestion"
+      },
+      "GrocerySuggestions": {
+        "properties": {
+          "foods": {
+            "items": {
+              "$ref": "#/components/schemas/GrocerySuggestion"
+            },
+            "type": "array",
+            "title": "Foods"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "foods"
+        ],
+        "title": "GrocerySuggestions"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4458,6 +5094,24 @@
         ],
         "title": "Removed"
       },
+      "RestoreBody": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "RestoreBody"
+      },
       "SavedUnit": {
         "properties": {
           "name": {
@@ -5623,6 +6277,10 @@
     {
       "name": "Recipes",
       "description": "Have-enough checks, and putting shortfalls or single foods on the Mealie shopping list."
+    },
+    {
+      "name": "Shopping list",
+      "description": "Reading and changing Mealie's shopping lists. Mealie holds them; Mise keeps no copy."
     },
     {
       "name": "Cooking and put-away",

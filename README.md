@@ -27,6 +27,8 @@ There's nothing to install from an app store.
   rounded up to what you'd buy (0.6 c of flour becomes one 2 lb bag). You can also use Mealie's
   own *Add to shopping list* button on a recipe: within a minute, Mise automatically prunes what it
   added down to only the ingredients you're short on, and only the amounts you're missing.
+- **Manages the shopping list.** Add, change and check off your Mealie shopping list without leaving
+  Mise, next to what you already have.
 - **Takes it out when you cook.** Tap *I Made This* in Mealie (or *We made this* in Mise) and the
   recipe's counted ingredients come out of stock, with Undo.
 - **Puts it back when you shop.** Items you check off the shopping list wait on a *Put away*
@@ -87,6 +89,21 @@ browser (phone, tablet, computer) ──► Mise :9925 ──► Mealie API (/ap
   nor deletes the Mealie food itself, since recipes may use it.
 - **Activity and undo.** Every change records who made it, and Undo works even after later
   changes.
+
+### The shopping list
+
+The **List** tab is your Mealie shopping list. Mealie still holds it: every change is saved straight to
+Mealie, and changes made in Mealie or on another phone show up within about 10 seconds.
+
+- **Add** by typing, with an amount if you like: "onions", "2 lb onions", "paper towels". Foods are
+  suggested as you type. A food with no amount goes on as the size you usually buy.
+- **Check off** what you've got. It moves to *Checked off* and to *Put away*. *Clear* removes checked
+  items from the list, and they still wait on *Put away*.
+- **Tap an item** to change its amount or note, move it to another list, or delete it.
+- Items are grouped by food type, and show what's already in your pantry.
+
+Creating and renaming lists, and sorting by hand, stay in Mealie. Changing the list needs a connection
+to Mise.
 
 ### Recipes and the shopping list
 

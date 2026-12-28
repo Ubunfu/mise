@@ -112,6 +112,13 @@ def scenario(client, fake, off_fake, db):
          {"lines": [{"name": "Flour", "upc": "0001111000002", "quantity": 1,
                      "list_items": [{"id": "item-1", "quantity": 1}]}]}),
         ("kroger disconnect", "DELETE", "/api/kroger/connection", None),
+        ("list items", "GET", f"/api/shopping-lists/{fake.lists[0]['id']}/items", None),
+        ("list suggest", "GET", "/api/shopping-lists/suggest?q=2%20flo", None),
+        ("list add", "POST", f"/api/shopping-lists/{fake.lists[0]['id']}/items", {"text": "2 flour"}),
+        ("list edit", "PUT", "/api/shopping-items/wire-item", {"amount": "3", "checked": True}),
+        ("list clear checked", "DELETE", f"/api/shopping-lists/{fake.lists[0]['id']}/checked", None),
+        ("list restore", "POST", f"/api/shopping-lists/{fake.lists[0]['id']}/restore", {"ids": ["wire-item"]}),
+        ("list delete", "DELETE", "/api/shopping-items/wire-item", None),
     ]
 
 
@@ -137,6 +144,9 @@ def record(client, fake, off_fake, db) -> list[dict]:
             fake.timeline.append({"id": "made-1", "recipeId": RECIPE["id"], "userId": "u1", "eventType": "comment",
                                   "subject": "Ryan made this", "createdAt": "2999-01-01T00:00:00+00:00",
                                   "householdId": "hh-1"})
+        if label == "list items":
+            fake.items = [{"id": "wire-item", "shoppingListId": fake.lists[0]["id"], "checked": False, "quantity": 1,
+                           "note": "paper towels", "display": "paper towels"}]
         if label == "kroger send":
             Kroger(db, "id", "secret")._save("account", {"access_token": "user-1", "expires_at": time.time() + 900,
                                                          "refresh_token": "r", "user": "Ryan"})
