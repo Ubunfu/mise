@@ -34,7 +34,8 @@ def test_spec_covers_every_api_route(client):
     documented = {(m, p) for p, ops in spec["paths"].items() for m in ops}
     assert routes == documented
     hidden = {r.path for r in client.app.routes if isinstance(r, APIRoute) and not r.include_in_schema}
-    assert {p for p in hidden if p.startswith("/api")} == {"/api", "/api/docs"}
+    # The Kroger callback is a page for browsers coming back from Kroger, not an API call.
+    assert {p for p in hidden if p.startswith("/api")} == {"/api", "/api/docs", "/api/kroger/callback"}
 
 
 def test_spec_declares_bearer_auth(client):

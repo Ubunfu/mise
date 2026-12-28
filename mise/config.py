@@ -31,6 +31,10 @@ class Settings:
     """Take what you have enough of off recipes added to a list from Mealie. MISE_TRIM_LISTS=false turns it off."""
     session_cache_seconds: int = field(default_factory=lambda: int(os.environ.get("MISE_SESSION_CACHE_SECONDS", "600")))
 
+    kroger_client_id: str = field(default_factory=lambda: os.environ.get("KROGER_CLIENT_ID", "").strip())
+    """Your own app's keys from developer.kroger.com. Empty: no Shop tab."""
+    kroger_client_secret: str = field(default_factory=lambda: os.environ.get("KROGER_CLIENT_SECRET", "").strip())
+
     mqtt_host: str = field(default_factory=lambda: os.environ.get("MQTT_HOST", "").strip())
     """MQTT broker (Mosquitto) for Home Assistant. Empty: Home Assistant support is off."""
     mqtt_port: int = field(default_factory=lambda: int(os.environ.get("MQTT_PORT", "1883")))

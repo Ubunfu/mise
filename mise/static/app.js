@@ -303,19 +303,20 @@ function amountText(value, unit) {
 const CAMERA = `<span aria-hidden="true">📷</span>`;
 const FLIP = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5-2.2M15 13a3 3 0 0 1-5 2.2"/><path d="M14 8.8v2h-2M10 17.2v-2h2"/></svg>`;
 const CLEAR = `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-const CART = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5h2.2l2.4 10a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8l1.1-4.6M5.4 8.5h7.1"/><circle cx="8.8" cy="19.3" r="1.4"/><circle cx="15.8" cy="19.3" r="1.4"/><path d="M19 1.2v5.4M16.3 3.9h5.4" stroke-width="2.2"/></svg>`;
-const CART_ON = CART.replace(/<path d="M19 1\.2[^>]*>/, '<path d="M15.6 4l2.4 2.4 4.3-4.8" stroke-width="2.4"/>');
-const cartBtn = (attrs, label, listed) => {
+// A list, not a cart: these put a food on the Mealie shopping list. Carts mean Kroger's (the Shop tab).
+const LIST_ADD = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="1.7"><rect x="2.4" y="2" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="9.9" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="17.8" width="4.2" height="4.2" rx="1"/></g><path d="M10.5 4.1h10.5M10.5 12h3.6"/><path d="M17.8 13.2v8M13.8 17.2h8" stroke-width="2.2"/></svg>`;
+const LIST_ON = `<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="1.7"><rect x="2.4" y="2" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="9.9" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="17.8" width="4.2" height="4.2" rx="1"/></g><path d="M10.5 4.1h10.5M10.5 12h3.6"/><path d="M13.6 17.6l3 3 5-6.2" stroke-width="2.4"/></svg>`;
+const listBtn = (attrs, label, listed) => {
   const title = listed ? `On the shopping list: ${listed.join(", ")}` : label;
-  return `<button class="icon cart${listed ? " on" : ""}" ${attrs} data-label="${esc(label)}" aria-label="${esc(title)}" title="${esc(title)}">${listed ? CART_ON : CART}</button>`;
+  return `<button class="icon to-list${listed ? " on" : ""}" ${attrs} data-label="${esc(label)}" aria-label="${esc(title)}" title="${esc(title)}">${listed ? LIST_ON : LIST_ADD}</button>`;
 };
 
-// What's on the Mealie shopping lists now, so a cart shows green with a check: { foods: {id: [text]}, notes: [text] }.
+// What's on the Mealie shopping lists now, so its list button shows green with a check: { foods: {id: [text]}, notes: [text] }.
 const onList = { foods: {}, notes: [] };
 let onListAt = 0;
 async function loadOnList() {
   if (Date.now() - onListAt < 15000) return;  // typing a search shouldn't ask Mealie on every pause
-  try { Object.assign(onList, await api("/api/shopping-list")); onListAt = Date.now(); } catch { /* carts just stay plain */ }
+  try { Object.assign(onList, await api("/api/shopping-list")); onListAt = Date.now(); } catch { /* the buttons just stay plain */ }
 }
 const listedFood = (id) => onList.foods[id]?.length ? onList.foods[id] : null;
 const listedText = (text) => {
@@ -741,7 +742,7 @@ function foodRow(f, urgent = false) {
   const skip = urgent ? `<button class="icon unstock" data-unstock="${f.food_id}" aria-label="Don’t restock ${esc(f.food_name)}"
     title="Don’t restock">${UNSTOCK}</button>` : "";
   return `<li><button class="row" data-food="${f.food_id}"><div class="name">${esc(f.food_name)}</div>
-    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${skip}${cartBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
+    ${sub ? `<div class="sub">${sub}</div>` : ""}</button>${right}${skip}${listBtn(`data-list-food="${f.food_id}"`, listLabel(f), listedFood(f.food_id))}</li>`;
 }
 
 // Bell with a line through it: stop nagging about this food.
@@ -758,15 +759,15 @@ async function setKeepStocked(foodId, name, keep, { undoable = true } = {}) {
   } catch (err) { toast(err.message); return false; }
 }
 
-// "Add 1 dozen to shopping list": what the pantry's cart button puts on.
+// "Add 1 dozen to shopping list": what the pantry's list button puts on.
 function listLabel(f) {
   const size = f.tracking === "quantity" && f.package_label;
   return size ? `Add 1 ${/^\d/.test(size) ? "× " : ""}${size} to shopping list` : "Add to shopping list";
 }
-const listFood = (foodId, btn) => cartTap(btn, () => toList(`/api/foods/${foodId}/shopping-list`, {}, btn, foodId));
+const listFood = (foodId, btn) => listTap(btn, () => toList(`/api/foods/${foodId}/shopping-list`, {}, btn, foodId));
 
-// A green cart says what's already on the list and offers to add more; a plain one adds.
-function cartTap(btn, add) {
+// A green button says what's already on the list and offers to add more; a plain one adds.
+function listTap(btn, add) {
   const listed = btn?.classList.contains("on") && (listedFood(btn.dataset.listFood) || listedText(btn.dataset.listText || ""));
   if (!listed) return add();
   toast(`Already on the shopping list: ${listed.join(", ")}`, null, { label: "Add more", run: add });
@@ -815,7 +816,7 @@ async function openFood(foodId, { fresh = false } = {}) {
         <button class="ghost" data-act="set">Set to this</button>
       </div>` : st.tracking === "presence" ? `
       <div class="row-actions"><button data-act="${st.have ? "use" : "add"}">${st.have ? "Mark as out" : "Mark as on hand"}</button></div>` : ""}
-    <div class="row-actions left"><button class="ghost small with-icon cart-text${listedFood(foodId) ? " on" : ""}" id="toList" data-list-food="${foodId}">${listedFood(foodId) ? `${CART_ON} On the shopping list` : `${CART} ${esc(listLabel(s))}`}</button></div>
+    <div class="row-actions left"><button class="ghost small with-icon to-list-text${listedFood(foodId) ? " on" : ""}" id="toList" data-list-food="${foodId}">${listedFood(foodId) ? `${LIST_ON} On the shopping list` : `${LIST_ADD} ${esc(listLabel(s))}`}</button></div>
 
     <label for="ftype">Food type</label>
     <select id="ftype">
@@ -1202,7 +1203,7 @@ async function renderCheck(slug, servings) {
   view.querySelectorAll("[data-food]").forEach((el) => el.addEventListener("click", () => openFood(el.dataset.food)));
   $("#shortfall")?.addEventListener("click", () => addShortfall(slug, c.servings));
   view.querySelectorAll("[data-list-food], [data-list-text]").forEach((el) => el.addEventListener("click", () =>
-    cartTap(el, () => toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
+    listTap(el, () => toList(`/api/recipes/${encodeURIComponent(slug)}/shopping-list`, {
       servings: c.servings || null, food_id: el.dataset.listFood || null, text: el.dataset.listText || null,
     }, el))));
   $("#madeit").addEventListener("click", async () => {
@@ -1224,7 +1225,7 @@ function lineRow(l) {
   const what = l.food_id ? `data-list-food="${l.food_id}"` : `data-list-text="${esc(l.food_name)}"`;
   const label = l.food_id && l.need_text ? `Add ${l.need_text} ${l.food_name} to shopping list` : `Add ${l.food_name} to shopping list`;
   return `<li>${l.food_id ? `<button class="row" data-food="${l.food_id}">${inner}</button>` : `<div class="grow">${inner}</div>`}
-    <span class="pill ${l.status}">${LABEL[l.status]}</span>${cartBtn(what, label, l.food_id ? listedFood(l.food_id) : listedText(l.food_name))}</li>`;
+    <span class="pill ${l.status}">${LABEL[l.status]}</span>${listBtn(what, label, l.food_id ? listedFood(l.food_id) : listedText(l.food_name))}</li>`;
 }
 
 // The shopping list to add to: the one this phone picked, the server's default, or ask.
@@ -1254,7 +1255,7 @@ function toList(path, body, btn) {
   });
 }
 
-// Turn a cart (and any other cart for the same food on screen) green after adding.
+// Turn a list button (and any other for the same food on screen) green after adding.
 function markListed(btn, items) {
   const id = btn.dataset.listFood;
   const text = btn.dataset.listText;
@@ -1263,9 +1264,9 @@ function markListed(btn, items) {
   const same = id ? document.querySelectorAll(`[data-list-food="${CSS.escape(id)}"]`) : [btn];
   same.forEach((b) => {
     b.classList.add("on");
-    if (b.classList.contains("cart-text")) b.innerHTML = `${CART_ON} On the shopping list`;
+    if (b.classList.contains("to-list-text")) b.innerHTML = `${LIST_ON} On the shopping list`;
     else {
-      b.innerHTML = CART_ON;
+      b.innerHTML = LIST_ON;
       const title = `On the shopping list: ${(id ? onList.foods[id] : [text]).join(", ")}`;
       b.title = title; b.setAttribute("aria-label", title);
     }
@@ -1275,6 +1276,288 @@ function markListed(btn, items) {
 function addShortfall(slug, servings) {
   return toList(`/api/recipes/${encodeURIComponent(slug)}/shortfall`, { servings: servings || null });
 }
+
+// ---- shop: the shopping list, sent to a Kroger pickup cart ------------------------
+//
+// The tab only shows when Mise has Kroger keys. Kroger's API can add to a cart but not
+// read it or check out, so this screen reviews what goes and Kroger's app does the rest.
+
+const shop = { status: null, listId: null, lines: [], picks: {}, sentMsg: "" };
+
+async function loadKroger() {
+  try { shop.status = await api("/api/kroger"); } catch { return; }
+  $('#tabs [data-tab="shop"]').hidden = !shop.status.configured;
+}
+
+async function renderShop() {
+  $("#title").textContent = "Shop";
+  if (!shop.lines.length) view.innerHTML = `<p class="empty">Loading…</p>`;
+  await loadKroger();
+  if (state.tab !== "shop") return;
+  const st = shop.status;
+  if (!st) { view.innerHTML = `<p class="empty">Can't reach Mise.</p>`; return; }
+  if (!st.configured) { view.innerHTML = `<p class="empty">Kroger isn't set up. The README says how.</p>`; return; }
+  if (!st.connected) return renderKrogerConnect();
+  if (!st.store) return renderKrogerStore();
+  return renderOrder();
+}
+
+function renderKrogerConnect() {
+  const redirect = location.origin + shop.status.callback_path;
+  view.innerHTML = `<div class="card setup">
+    <h2>Connect Kroger</h2>
+    <p class="muted">Send your shopping list to a Kroger pickup cart. One account for the whole household:
+      everyone using Mise sends to the same cart.</p>
+    <button id="krConnect">Sign in to Kroger</button>
+    <p class="muted small-print">First time? Your Kroger developer app's redirect URI must be exactly:</p>
+    <code class="copyable">${esc(redirect)}</code></div>`;
+  $("#krConnect").addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    try { location.href = (await api("/api/kroger/connect", { method: "POST", body: { origin: location.origin } })).url; }
+    catch (err) { toast(err.message); e.target.disabled = false; }
+  });
+}
+
+function renderKrogerStore() {
+  shop.lines = [];
+  view.innerHTML = `<div class="card setup">
+    <h2>Pick your store</h2>
+    <p class="muted">For prices and what's in stock. Kroger's app decides where you pick up, so use the same store there.</p>
+    <form id="zipForm" class="inline-form"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5"
+      placeholder="ZIP code" aria-label="ZIP code"><button type="submit">Find</button></form></div>
+    <div id="stores"></div>`;
+  $("#zipForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const box = $("#stores");
+    box.innerHTML = `<p class="empty">Looking…</p>`;
+    try {
+      const { stores } = await api(`/api/kroger/stores?zip=${encodeURIComponent($("#zip").value.trim())}`);
+      box.innerHTML = stores.length ? `<ul class="list card">${stores.map((s) => `<li><button class="row" data-store="${esc(s.id)}">
+        <div class="name">${esc(s.name)}</div><div class="sub">${esc(s.address)}</div></button><span class="muted">›</span></li>`).join("")}</ul>`
+        : `<p class="empty">No stores near there.</p>`;
+      box.querySelectorAll("[data-store]").forEach((b) => b.addEventListener("click", async () => {
+        try { await api("/api/kroger/store", { method: "PUT", body: { store_id: b.dataset.store } }); renderShop(); }
+        catch (err) { toast(err.message); }
+      }));
+    } catch (err) { box.innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+  });
+}
+
+const money = (n) => `$${n.toFixed(2)}`;
+const lineOn = (l) => shop.picks[l.key].on && !!l.product;
+
+// A line starts ticked when there's something new to send and the store has it.
+const startOn = (l) => l.pending && !!l.product?.available;
+
+async function renderOrder() {
+  if (!shop.lines.length) view.innerHTML = `<p class="empty">Matching your list to Kroger…</p>`;
+  let lists;
+  try {
+    const res = await api("/api/shopping-lists");
+    lists = res.lists;
+    if (!lists.some((l) => l.id === shop.listId)) {
+      const wanted = [state.listId, res.default].find((id) => lists.some((l) => l.id === id));
+      shop.listId = wanted || lists[0]?.id || null;
+    }
+    if (!shop.listId) { view.innerHTML = `<p class="empty">Make a shopping list in Mealie first.</p>`; return; }
+    const asked = shop.listId;
+    const { lines } = await api(`/api/kroger/order?shopping_list_id=${encodeURIComponent(asked)}`);
+    if (state.tab !== "shop" || asked !== shop.listId) return;
+    // Keep what was ticked and typed here, unless the line itself changed since.
+    const before = shop.picks;
+    shop.lines = lines;
+    shop.picks = {};
+    for (const l of lines) {
+      const sig = JSON.stringify([l.list_items, l.pending, l.product?.upc]);
+      shop.picks[l.key] = before[l.key]?.sig === sig ? before[l.key] : { sig, on: startOn(l), qty: l.quantity };
+    }
+  } catch (err) {
+    if (state.tab !== "shop") return;
+    view.innerHTML = `<p class="empty">${esc(err.message)}</p><div class="row-actions"><button class="ghost" id="krAgain">Try again</button>
+      <button class="ghost" id="krSettings">Kroger settings</button></div>`;
+    $("#krAgain").addEventListener("click", renderShop);
+    $("#krSettings").addEventListener("click", openKrogerSettings);
+    return;
+  }
+  drawOrder(lists);
+}
+
+function drawOrder(lists) {
+  const { lines, status } = shop;
+  view.innerHTML = `
+    <div class="shop-head">
+      ${lists.length > 1 ? `<select id="shopList" aria-label="Shopping list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === shop.listId ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>` : ""}
+      <button class="link" id="krStore">${esc(status.store.name)} ›</button>
+    </div>
+    ${shop.sentMsg ? `<div class="banner card"><div class="grow"><b>${esc(shop.sentMsg)}</b>
+      <div class="sub">Pick a pickup time and check out in Kroger.</div></div>
+      <a class="btn small" href="${esc(status.cart_url)}" target="_blank" rel="noopener">Open cart</a></div>` : ""}
+    ${lines.length ? `<div class="list-tools"><span class="muted" id="ticked"></span><button class="link" id="tickAll"></button></div>
+      <ul class="list card shop-list">${lines.map(orderRow).join("")}</ul>
+      <div class="send-bar"><button id="krSend"></button></div>`
+      : `<p class="empty">Nothing on this list to buy.</p>`}`;
+  $("#krStore").addEventListener("click", openKrogerSettings);
+  $("#shopList")?.addEventListener("change", (e) => {
+    shop.listId = e.target.value; shop.lines = []; shop.sentMsg = "";
+    renderOrder();
+  });
+  if (!lines.length) return;
+  drawTotals();
+  const byKey = (el) => lines[Number(el.closest("[data-line]").dataset.line)];
+  const ul = $(".shop-list");
+  ul.addEventListener("change", (e) => {
+    if (e.target.type !== "checkbox") return;
+    shop.picks[byKey(e.target).key].on = e.target.checked;
+    drawTotals();
+  });
+  ul.addEventListener("click", (e) => {
+    const swap = e.target.closest("[data-swap]");
+    if (swap) return openSwap(byKey(swap), lists);
+    const keep = e.target.closest("[data-keep]");
+    if (keep) return keepGuess(byKey(keep), keep);
+    const step = e.target.closest("[data-pkg]");
+    if (!step) return;
+    const l = byKey(step), p = shop.picks[l.key];
+    p.qty = Math.min(99, Math.max(1, p.qty + Number(step.dataset.pkg)));
+    step.closest("li").outerHTML = orderRow(l, lines.indexOf(l));
+    drawTotals();
+  });
+  // Select all leaves out what's already sent or not in stock: tick those one by one.
+  $("#tickAll").addEventListener("click", () => {
+    const on = !lines.some(lineOn);
+    lines.forEach((l) => (shop.picks[l.key].on = on && startOn(l)));
+    drawOrder(lists);
+  });
+  $("#krSend").addEventListener("click", sendOrder);
+}
+
+function orderRow(l, i) {
+  const p = shop.picks[l.key], pr = l.product;
+  const notes = [];
+  if (l.sent) notes.push(`<div class="sub ok">✓ ${l.pending ? "Partly sent" : "Sent"} ${ago(l.sent.ts)} by ${esc(l.sent.user)}</div>`);
+  if (pr && !pr.available) notes.push(`<div class="sub warn">Not available for pickup right now</div>`);
+  else if (l.match && l.match !== "picked") notes.push(`<div class="sub warn">${l.match === "scanned" ? "From a barcode you scanned" : "Mise's guess"}
+    <button class="link keep" data-keep>Always use this</button></div>`);
+  const size = pr ? [pr.size, pr.price != null ? money(pr.price) : ""].filter(Boolean).join(" · ") : "";
+  return `<li data-line="${i}">
+    <label class="tick"><input type="checkbox" ${lineOn(l) ? "checked" : ""} ${pr ? "" : "disabled"} aria-label="Send ${esc(l.name)}"></label>
+    ${pr?.image ? `<img class="thumb" src="${esc(pr.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb"></span>`}
+    <div class="grow">
+      <div class="name">${esc(l.name)}</div>
+      <div class="sub">List: ${esc(l.list_text)}</div>
+      <button class="product" data-swap>${pr ? `${esc(pr.description)} <span class="link">Change</span>` : `<span class="link">Pick a product</span>`}</button>
+      ${notes.join("")}
+      ${pr ? `<div class="pkg"><span class="sub">${esc(size)}</span><span class="stepper">
+        <button class="icon" data-pkg="-1" aria-label="One less" ${p.qty <= 1 ? "disabled" : ""}>−</button>
+        <span class="count" aria-label="How many">${p.qty}</span>
+        <button class="icon" data-pkg="1" aria-label="One more">+</button></span></div>` : ""}
+    </div></li>`;
+}
+
+function drawTotals() {
+  const on = shop.lines.filter(lineOn);
+  const total = on.reduce((sum, l) => sum + (l.product.price || 0) * shop.picks[l.key].qty, 0);
+  $("#ticked").textContent = total ? `About ${money(total)} before tax` : "";
+  $("#tickAll").textContent = on.length ? "Select none" : "Select all";
+  const b = $("#krSend");
+  b.disabled = !on.length;
+  b.textContent = on.length ? `Add ${on.length} of ${shop.lines.length} to Kroger cart` : "Tick what to send";
+}
+
+// Guesses aren't saved on their own: only a product someone says is right.
+async function keepGuess(l, btn) {
+  btn.disabled = true;
+  try {
+    await api("/api/kroger/pick", { method: "PUT", body: { key: l.key, product: productBody(l.product), shopping_list_id: shop.listId } });
+    l.match = "picked";
+    btn.closest("li").outerHTML = orderRow(l, shop.lines.indexOf(l));
+  } catch (err) { toast(err.message); btn.disabled = false; }
+}
+
+async function sendOrder() {
+  const b = $("#krSend");
+  const lines = shop.lines.filter(lineOn);
+  b.disabled = true;
+  b.textContent = "Sending…";
+  try {
+    const res = await api("/api/kroger/order", { method: "POST", body: { lines: lines.map((l) => ({
+      name: l.name, upc: l.product.upc, quantity: shop.picks[l.key].qty,
+      list_items: l.list_items, again: !l.pending,
+    })) } });
+    shop.sentMsg = res.message;
+    shop.lines = []; shop.picks = {};
+    await renderShop();
+    scrollTo(0, 0);
+  } catch (err) {
+    // A sheet, not a toast: "check your cart before sending again" has to stay until it's read.
+    openSheet(`<h2>Not sent</h2><p>${esc(cap(err.message))}.</p><div class="row-actions"><button data-close>OK</button></div>`);
+    if (state.tab === "shop" && $("#krSend")) drawTotals();
+  }
+}
+
+const productBody = ({ upc, description, size }) => ({ upc, description, size });
+
+function openSwap(line, lists) {
+  openSheet(`<h2>${esc(line.name)}</h2>
+    <p class="muted">List: ${esc(line.list_text)}. Mise remembers what you pick for next time.</p>
+    <input id="krq" type="search" value="${esc(line.search)}" aria-label="Search Kroger" placeholder="Search Kroger" autocomplete="off">
+    <div id="krFound"><p class="empty">Searching…</p></div>`, (el) => {
+    let found = [], timer, asked = 0;
+    const search = async (q) => {
+      const box = $("#krFound", el), n = ++asked;
+      if (q.length < 3) { box.innerHTML = `<p class="empty">Type at least 3 letters.</p>`; return; }
+      try {
+        const { products } = await api(`/api/kroger/products?q=${encodeURIComponent(q)}`);
+        if (n !== asked) return;
+        found = products;
+        box.innerHTML = found.length ? `<ul class="list card">${found.map((p, i) => `<li>
+          ${p.image ? `<img class="thumb" src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb"></span>`}
+          <button class="row" data-product="${i}"><div class="wrap">${esc(p.description)}</div>
+          <div class="sub">${esc([p.size, p.price != null ? money(p.price) : "", p.available ? "" : "not available for pickup"].filter(Boolean).join(" · "))}</div></button>
+          ${p.upc === line.product?.upc ? `<span class="pill have">Current</span>` : ""}</li>`).join("")}</ul>`
+          : `<p class="empty">Kroger has nothing for that.</p>`;
+      } catch (err) { if (n === asked) box.innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+    };
+    $("#krq", el).addEventListener("input", (e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => search(e.target.value.trim()), 350);
+    });
+    $("#krFound", el).addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-product]"); if (!b) return;
+      const product = found[Number(b.dataset.product)];
+      try {
+        const { quantity } = await api("/api/kroger/pick", { method: "PUT",
+          body: { key: line.key, product: productBody(product), shopping_list_id: shop.listId } });
+        Object.assign(line, { product, match: "picked", quantity });
+        shop.picks[line.key] = { sig: JSON.stringify([line.list_items, line.pending, product.upc]), on: startOn(line), qty: quantity };
+        closeSheet();
+        drawOrder(lists);
+      } catch (err) { toast(err.message); }
+    });
+    search(line.search);
+  });
+}
+
+function openKrogerSettings() {
+  const st = shop.status;
+  openSheet(`<h2>Kroger</h2>
+    <p>${esc(st.store?.name || "No store picked")}<br><span class="muted">${esc(st.store?.address || "")}</span></p>
+    <p class="muted small-print">Connected by ${esc(st.connected_by)}, for everyone in the household.</p>
+    <div class="row-actions"><button class="ghost" id="krChange">Change store</button>
+      <button class="ghost danger" id="krOff">Disconnect Kroger</button></div>`, (el) => {
+    $("#krChange", el).addEventListener("click", () => { closeSheet(); renderKrogerStore(); });
+    $("#krOff", el).addEventListener("click", async () => {
+      if (!confirm("Disconnect Kroger for everyone? Your picked products are kept.")) return;
+      try { await api("/api/kroger/connection", { method: "DELETE" }); shop.lines = []; closeSheet(); renderShop(); }
+      catch (err) { toast(err.message); }
+    });
+  });
+}
+
+// Coming back from Kroger's sign-in, which may open in another window.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && state.tab === "shop" && state.token && shop.status && !shop.status.connected) renderShop();
+});
 
 // ---- activity ----------------------------------------------------------
 
@@ -1308,6 +1591,7 @@ $("#tabs").addEventListener("click", (e) => {
   if (!b) return;
   if (state.tab === "recipes" && b.dataset.tab === "recipes") state.recipe = null;
   state.tab = b.dataset.tab;
+  shop.sentMsg = "";
   onListAt = 0;  // a fresh look at the shopping list on each tab
   render();
 });
@@ -1326,15 +1610,19 @@ async function render() {
   $("#tabs").hidden = false;
   $("#who").hidden = false;
   $("#who").textContent = state.me.name;
+  if (!shop.status) loadKroger();
   document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
   if (state.tab === "pantry") return renderPantry($("#q")?.value || "");
   if (state.tab === "recipes") return renderRecipes();
+  if (state.tab === "shop") return renderShop();
   return renderActivity();
 }
 
 // Open a recipe check straight from a Mealie recipe action: /check/<slug>
 const m = location.pathname.match(/^\/check\/([^/]+)/);
 if (m) { state.tab = "recipes"; state.recipe = { slug: decodeURIComponent(m[1]) }; }
+
+if (location.pathname === "/shop") state.tab = "shop";
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 render();

@@ -441,3 +441,83 @@ class Activity(Model):
 
 class Undone(Model):
     event: Event
+
+
+# ---- Kroger ---------------------------------------------------------------------
+
+
+class KrogerStore(Model):
+    id: str
+    name: str
+    address: str
+
+
+class KrogerStatus(Model):
+    configured: bool = Field(description="KROGER_CLIENT_ID and KROGER_CLIENT_SECRET are set.")
+    connected: bool = Field(description="A Kroger account is signed in.")
+    connected_by: str | None
+    store: KrogerStore | None
+    callback_path: str = Field(description="Register Mise's address plus this as the Kroger app's redirect URI.")
+    cart_url: str
+
+
+class KrogerConnect(Model):
+    url: str = Field(description="Kroger's sign-in page.")
+
+
+class KrogerStores(Model):
+    stores: list[KrogerStore]
+
+
+class KrogerProduct(Model):
+    upc: str
+    description: str
+    brand: str
+    size: str = Field(description="As Kroger writes it: \"16 oz\", \"12 ct\".")
+    price: float | None = Field(description="Today's price at your store, on sale or not.")
+    regular_price: float | None
+    image: str | None
+    available: bool = Field(description="In stock for pickup at your store.")
+
+
+class KrogerProducts(Model):
+    products: list[KrogerProduct]
+
+
+class KrogerSentBy(Model):
+    user: str
+    ts: str
+
+
+class KrogerListItem(Model):
+    id: str
+    quantity: float
+
+
+class KrogerLine(Model):
+    """One food (or line of text) on the shopping list."""
+
+    key: str
+    name: str
+    list_text: str = Field(description="What the shopping list says.")
+    search: str = Field(description="What Mise would search Kroger for.")
+    pending: bool = Field(description="False once all of it has been sent.")
+    sent: KrogerSentBy | None
+    product: KrogerProduct | None
+    match: Literal["picked", "scanned", "search"] | None = Field(
+        description="picked before, matched from a scanned barcode, or Kroger's first search result.")
+    quantity: int = Field(description="Packages to buy.")
+    list_items: list[KrogerListItem]
+
+
+class KrogerOrder(Model):
+    lines: list[KrogerLine]
+
+
+class KrogerPicked(Model):
+    quantity: int = Field(description="Packages to buy of the new product.")
+
+
+class KrogerSent(Model):
+    sent: int
+    message: str

@@ -12,6 +12,7 @@ from mise.app import create_app
 from mise.barcodes import OpenFoodFacts
 from mise.config import Settings
 from mise.db import Database
+from mise.kroger import Kroger
 from mise.mealie import MealieClient
 from mise.stock import StockService
 
@@ -149,6 +150,79 @@ class FakeOFF:
         return httpx.Response(200, json={"code": code, "status": 1, "product": p})
 
 
+class FakeKroger:
+    """Kroger's API: one store, a few products, and carts that only take adds."""
+
+    def __init__(self):
+        self.products: dict[str, dict] = {}
+        self.carts: list[list[dict]] = []
+        self.cart_calls = 0
+        self.cart_fails: int | str | None = None
+        self.user_token = "user-1"
+        self.refresh_ok = True
+        self.refreshes: list[str] = []
+        self.add("0001111000001", "Kroger Flour out of stock", "5 lb", 1.99, curbside=False)
+        self.add("0001111000002", "Kroger Flour 5 lb", "5 lb", 3.49, promo=2.99)
+        self.add("0001111000003", "Kroger Diced Tomatoes", "14.5 oz", 0.99)
+        self.add("0001111000004", "Bounty Paper Towels", "6 ct", 12.99)
+
+    def add(self, upc, description, size, price, promo=0, curbside=True):
+        self.products[upc] = {
+            "productId": upc, "upc": upc, "brand": description.split()[0], "description": description,
+            "images": [{"perspective": "front", "sizes": [{"size": "small", "url": f"https://img.example/{upc}"}]}],
+            "items": [{"size": size, "price": {"regular": price, "promo": promo},
+                       "fulfillment": {"curbside": curbside}, "inventory": {"stockLevel": "HIGH"}}],
+        }
+
+    def _token(self, form: dict) -> httpx.Response:
+        if form["grant_type"] == "client_credentials":
+            return httpx.Response(200, json={"access_token": "app", "expires_in": 1800})
+        if form["grant_type"] == "refresh_token":
+            self.refreshes.append(form["refresh_token"])
+            if not self.refresh_ok:
+                return httpx.Response(400, json={"error": "invalid_grant", "error_description": "invalid refresh_token"})
+        elif form.get("code") != "good-code" or not form.get("code_verifier"):
+            return httpx.Response(400, json={"error": "invalid_request", "error_description": "invalid code"})
+        n = len(self.refreshes) + 1
+        self.user_token = f"user-{n}"
+        return httpx.Response(200, json={"access_token": self.user_token, "refresh_token": f"refresh-{n}",
+                                         "expires_in": 1800})
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path.removeprefix("/v1")
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        params = request.url.params
+        if path == "/connect/oauth2/token":
+            return self._token(dict(httpx.QueryParams(request.content.decode())))
+        if path == "/cart/add":
+            if token != self.user_token:
+                return httpx.Response(401, json={"code": "AUTH-1007", "reason": "Invalid token"})
+            self.cart_calls += 1
+            if self.cart_fails == "timeout":
+                raise httpx.ReadTimeout("timed out")
+            if self.cart_fails:
+                return httpx.Response(self.cart_fails, json={"errors": {"code": "CART-1", "reason": "bad item"}})
+            self.carts.append(json.loads(request.content)["items"])
+            return httpx.Response(204)
+        if token != "app":
+            return httpx.Response(401, json={"reason": "Invalid token"})
+        if path == "/locations":
+            loc = {"locationId": "01400513", "chain": "KROGER", "name": "Kroger - Downtown",
+                   "address": {"addressLine1": "100 Main St", "city": "Cincinnati", "state": "OH", "zipCode": "45202"}}
+            wanted = params.get("filter.locationId")
+            return httpx.Response(200, json={"data": [loc] if wanted in (None, "01400513") else []})
+        if path == "/products":
+            assert params["filter.locationId"] == "01400513"
+            if ids := params.get("filter.productId"):
+                found = [self.products[i] for i in ids.split(",") if i in self.products]
+            else:
+                words = params["filter.term"].lower().split()
+                assert 1 <= len(words) <= 8 and len(params["filter.term"]) >= 3
+                found = [p for p in self.products.values() if all(w in p["description"].lower() for w in words)]
+            return httpx.Response(200, json={"data": found})
+        return httpx.Response(404, json={"errors": {"reason": f"unhandled {path}"}})
+
+
 def documented_route(app, method: str, path: str) -> APIRoute | None:
     """The route in the spec that serves this request, if any."""
     for route in app.routes:
@@ -195,10 +269,17 @@ def fake():
 
 
 @pytest.fixture
-def client(db, fake, off_fake):
+def kroger_fake():
+    return FakeKroger()
+
+
+@pytest.fixture
+def client(db, fake, off_fake, kroger_fake):
     mealie = MealieClient("http://mealie", "service", transport=httpx.MockTransport(fake.handler))
     off = OpenFoodFacts(transport=httpx.MockTransport(off_fake.handler))
-    app = create_app(Settings(mealie_url="http://mealie", mealie_token="service", db_path=":memory:"), db, mealie, off=off)
+    kroger = Kroger(db, "id", "secret", transport=httpx.MockTransport(kroger_fake.handler))
+    app = create_app(Settings(mealie_url="http://mealie", mealie_token="service", db_path=":memory:"), db, mealie, off=off,
+                     kroger=kroger)
     c = CheckedClient(app)
     c.headers["Authorization"] = "Bearer tok-ryan"
     return c

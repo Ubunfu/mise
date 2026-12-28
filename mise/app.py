@@ -7,7 +7,9 @@ writes, and records their name in the activity feed.
 
 
 import hashlib
+import html
 import logging
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,14 +17,14 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import barcodes, foodtypes, putaway, trim
+from . import barcodes, foodtypes, putaway, shop, trim
 from . import schemas as api
 from .barcodes import OpenFoodFacts
 from .check import ListItem, check_recipe, pantry_item, recipe_items, shortfall_items
@@ -30,6 +32,7 @@ from .cooking import deduct_recipe, recent_cooked
 from .config import Settings, get_settings
 from .db import Database
 from .homeassistant import HomeAssistantBridge
+from .kroger import CALLBACK_PATH, Kroger, KrogerError
 from .mealie import MealieClient, MealieError
 from .stock import FoodSettings, StockError, StockService
 from .sync import Syncer
@@ -54,6 +57,7 @@ TAGS = {
     "recipes": "Recipes", "shopping-lists": "Recipes", "shopping-list": "Recipes",
     "cooked": "Cooking and put-away", "put-away": "Cooking and put-away",
     "barcodes": "Barcodes",
+    "kroger": "Kroger",
     "activity": "Activity",
     "sync": "Sync", "hooks": "Sync", "unit-problems": "Sync",
     "health": "Status", "me": "Status",
@@ -63,6 +67,7 @@ TAG_INFO = [
     {"name": "Recipes", "description": "Have-enough checks, and putting shortfalls or single foods on the Mealie shopping list."},
     {"name": "Cooking and put-away", "description": "Taking a recipe out of stock, and putting checked-off shopping away."},
     {"name": "Barcodes", "description": "Decoding photos and remembering which food a barcode is."},
+    {"name": "Kroger", "description": "Matching the shopping list to Kroger products and adding them to a pickup cart."},
     {"name": "Activity", "description": "The shared feed of changes, with undo."},
     {"name": "Sync", "description": "Checking Mealie for I Made This and checked-off items, and the Mealie notifier hook."},
     {"name": "Status", "description": "Health and who you're signed in as."},
@@ -190,6 +195,49 @@ class ListIngredientBody(BaseModel):
     shopping_list_id: str | None = None
 
 
+class KrogerConnectBody(BaseModel):
+    origin: str
+    """The address Mise is open at, such as https://nas.example.ts.net:9926. Kroger sends you back there."""
+
+
+class KrogerStoreBody(BaseModel):
+    store_id: str
+
+
+class KrogerProductBody(BaseModel):
+    upc: str = Field(pattern=r"^\d{13}$")
+    description: str = Field("", max_length=300)
+    size: str = Field("", max_length=100)
+    """Only for working out how many packages; not saved."""
+
+
+class KrogerPickBody(BaseModel):
+    key: str = Field(pattern=r"^(food|text):.", max_length=600)
+    """The line's key, from the order."""
+    product: KrogerProductBody
+    shopping_list_id: str
+
+
+class KrogerListItem(BaseModel):
+    id: str
+    quantity: float
+
+
+class KrogerLineBody(BaseModel):
+    name: str = Field(max_length=500)
+    upc: str = Field(pattern=r"^\d{13}$")
+    quantity: int = Field(ge=1, le=shop.MAX_PACKAGES)
+    """How many packages."""
+    list_items: list[KrogerListItem]
+    """The Mealie items this covers, as the order gave them."""
+    again: bool = False
+    """True to add something that was already sent."""
+
+
+class KrogerSendBody(BaseModel):
+    lines: list[KrogerLineBody]
+
+
 def returns(model: type[BaseModel]) -> dict[str, Any]:
     """Document a route's 200 response as `model` without serializing through it.
 
@@ -204,6 +252,7 @@ def create_app(
     mealie: MealieClient | None = None,
     start_sync: bool | None = None,
     off: OpenFoodFacts | None = None,
+    kroger: Kroger | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     db = db or Database(settings.db_path)
@@ -213,8 +262,11 @@ def create_app(
         mealie = MealieClient(settings.mealie_url, settings.mealie_token, verify=settings.mealie_verify)
     stock = StockService(db)
     off = off or OpenFoodFacts()
+    kroger = kroger or Kroger(db, settings.kroger_client_id, settings.kroger_client_secret)
+    kroger_lock = threading.Lock()
     sessions: dict[str, tuple[float, User]] = {}
     syncer = Syncer(stock, mealie, interval=settings.poll_seconds or 60, trim_lists=settings.trim_lists)
+    syncer.on_shopping_items.append(lambda items: shop.forget_finished(stock, items))
     if start_sync is None:
         start_sync = bool(settings.mealie_token) and settings.poll_seconds > 0
         if not settings.mealie_token:
@@ -594,7 +646,7 @@ def create_app(
 
     @app.get("/api/shopping-list", **returns(api.OnTheList))
     def on_the_list(user: UserDep) -> dict:
-        """What's on the household's shopping lists now (unchecked), by food, for the green cart buttons."""
+        """What's on the household's shopping lists now (unchecked), by food, for the green list buttons."""
         foods: dict[str, list[str]] = {}
         notes: list[str] = []
         for item in as_user(user).shopping_items():
@@ -701,6 +753,73 @@ def create_app(
         result = barcodes.lookup(stock, off, code, [{"id": body.food_id, "name": name}])
         return {"barcode": result, "event": event, "stock": stock.food_stock(body.food_id, name).to_dict(),
                 "new_food": new_food}
+
+    # ---- Kroger pickup ---------------------------------------------------------
+
+    @app.get("/api/kroger", **returns(api.KrogerStatus))
+    def kroger_status(user: UserDep) -> dict:
+        """Whether Kroger is set up, signed in and has a store."""
+        return kroger.status()
+
+    @app.post("/api/kroger/connect", **returns(api.KrogerConnect))
+    def kroger_connect(user: UserDep, body: KrogerConnectBody) -> dict:
+        """Start signing in to the household's Kroger account. Open the url it returns."""
+        return {"url": kroger.start_sign_in(body.origin, user.name)}
+
+    @app.get(CALLBACK_PATH, include_in_schema=False)
+    def kroger_callback(state: str = "", code: str = "", error: str = "") -> HTMLResponse:
+        # Kroger's page sends the browser here without Mise's token; the one-time state stands in for it.
+        try:
+            if error:
+                raise KrogerError("Kroger didn't connect. Start again from Mise")
+            kroger.finish_sign_in(state, code)
+            title, text, status = "Kroger is connected", "Go back to Mise to finish.", 200
+        except KrogerError as e:
+            title, text, status = "Couldn't connect Kroger", f"{str(e)[:1].upper()}{str(e)[1:]}.", 400
+        return HTMLResponse(
+            '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f"<title>Mise</title><link rel=stylesheet href=/static/styles.css><main style='padding:20vh 24px;text-align:center'>"
+            f"<h1>{html.escape(title)}</h1><p>{html.escape(text)}</p><p><a class=btn href='/shop'>Open Mise</a></p></main>",
+            status_code=status, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+        )
+
+    @app.delete("/api/kroger/connection", **returns(api.KrogerStatus))
+    def kroger_disconnect(user: UserDep) -> dict:
+        """Forget the household's Kroger sign-in. The store and picked products stay."""
+        kroger.disconnect()
+        return kroger.status()
+
+    @app.get("/api/kroger/stores", **returns(api.KrogerStores))
+    def kroger_stores(user: UserDep, zip: str) -> dict:
+        return {"stores": kroger.stores(zip)}
+
+    @app.put("/api/kroger/store", **returns(api.KrogerStatus))
+    def kroger_set_store(user: UserDep, body: KrogerStoreBody) -> dict:
+        """The store prices and stock come from."""
+        kroger.set_store(body.store_id)
+        return kroger.status()
+
+    @app.get("/api/kroger/products", **returns(api.KrogerProducts))
+    def kroger_products(user: UserDep, q: str) -> dict:
+        return {"products": kroger.search(q)}
+
+    @app.get("/api/kroger/order", **returns(api.KrogerOrder))
+    def kroger_order(user: UserDep, shopping_list_id: str) -> dict:
+        """A shopping list's unchecked items, each with a Kroger product and how many to buy."""
+        return {"lines": shop.review(stock, kroger, as_user(user).shopping_items(), shopping_list_id)}
+
+    @app.put("/api/kroger/pick", **returns(api.KrogerPicked))
+    def kroger_pick(user: UserDep, body: KrogerPickBody) -> dict:
+        """Use this product for a food from now on."""
+        shop.pick(stock, body.key, body.product.model_dump())
+        items = as_user(user).shopping_items()
+        return {"quantity": shop.quantity_for(stock, items, body.key, body.shopping_list_id, body.product.size)}
+
+    @app.post("/api/kroger/order", **returns(api.KrogerSent))
+    def kroger_send(user: UserDep, body: KrogerSendBody) -> dict:
+        """Add these lines to the Kroger cart for pickup. You still pick a time and pay in Kroger's app."""
+        with kroger_lock:  # two phones sending at once: the second sees what the first sent
+            return shop.send(stock, kroger, user.name, [line.model_dump() for line in body.lines])
 
     @app.post("/api/sync", **returns(api.SyncResult))
     def sync_now(user: UserDep) -> dict:
