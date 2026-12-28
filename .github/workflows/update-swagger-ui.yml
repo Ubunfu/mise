@@ -1,11 +1,11 @@
 # Dependabot can't see the copy of Swagger UI in mise/static/swagger-ui, so this checks npm for a
-# newer release every month and opens a pull request with it. Needs the repository setting
+# newer release every week and opens a pull request with it. Needs the repository setting
 # "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General).
 name: Update Swagger UI
 
 on:
   schedule:
-    - cron: "17 9 1 * *"
+    - cron: "17 9 * * 1"
   workflow_dispatch:
 
 permissions:
