@@ -327,7 +327,7 @@
   "label": "kroger products",
   "request": "GET /api/kroger/products?q=flour",
   "status": 200,
-  "body": "{\"products\":[{\"upc\":\"0001111000002\",\"description\":\"Kroger Flour 5 lb\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":2.99,\"regular_price\":3.49,\"image\":\"https://img.example/0001111000002\",\"available\":true},{\"upc\":\"0001111000001\",\"description\":\"Kroger Flour out of stock\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":1.99,\"regular_price\":1.99,\"image\":\"https://img.example/0001111000001\",\"available\":false}]}"
+  "body": "{\"products\":[{\"upc\":\"0001111000002\",\"description\":\"Kroger Flour 5 lb\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":2.99,\"regular_price\":3.49,\"by_weight\":false,\"each_price\":2.99,\"each_pounds\":null,\"image\":\"https://img.example/0001111000002\",\"available\":true},{\"upc\":\"0001111000001\",\"description\":\"Kroger Flour out of stock\",\"brand\":\"Kroger\",\"size\":\"5 lb\",\"price\":1.99,\"regular_price\":1.99,\"by_weight\":false,\"each_price\":1.99,\"each_pounds\":null,\"image\":\"https://img.example/0001111000001\",\"available\":false}]}"
  },
  {
   "label": "kroger order",

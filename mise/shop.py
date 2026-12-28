@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any
 
-from .kroger import Kroger, KrogerError, upc_from_barcode
+from .kroger import GRAMS_PER_POUND, Kroger, KrogerError, upc_from_barcode
 from .stock import FoodSettings, StockService
 from .units import CONTAINERS, FoodConversions, convert_natural, food_unit_for, normalize, parse_quantity
 from .units import standard_unit, to_base
@@ -70,8 +70,15 @@ def _wanted(qty: float, item: dict, s: FoodSettings, conv: FoodConversions) -> f
     return qty * conv.count_value if s.tracking == "quantity" and conv.base_unit == "piece" else None
 
 
-def packages(wanted: list[tuple[float, dict]], s: FoodSettings | None, size: str) -> int:
-    """How many of a product of this size cover the list's (quantity, item) amounts."""
+def packages(wanted: list[tuple[float, dict]], s: FoodSettings | None, size: str,
+             each_pounds: float | None = None) -> int:
+    """How many of a product of this size cover the list's (quantity, item) amounts.
+
+    ``each_pounds`` is for things priced by the pound but bought one at a time, whose size ("1 lb") is only
+    what the price is for.
+    """
+    if each_pounds:
+        return _whole(sum(_pieces(q or 1, item, s, each_pounds * GRAMS_PER_POUND) for q, item in wanted) - 0.05)
     if s is not None:
         # The food's own base unit first; the others compare "2 lb" with "16 oz" for foods without settings.
         for base in dict.fromkeys((s.base_unit, "g", "ml")):
@@ -82,6 +89,19 @@ def packages(wanted: list[tuple[float, dict]], s: FoodSettings | None, size: str
                 return _whole(sum(amounts) / each - 0.05)  # type: ignore[arg-type]  # 5%: 454 g is a pound
     # Can't compare: "2 cans" or a plain "2" means two of them, "3 cups" means one package.
     return _whole(sum(_packages_named(q, item) for q, item in wanted))
+
+
+def _pieces(qty: float, item: dict, s: FoodSettings | None, each_grams: float) -> float:
+    """How many pieces a list item is: 2 onions are 2 whatever they weigh, but 2 lb depends on it."""
+    weight = standard_unit((item.get("unit") or {}).get("name") or "")
+    if weight and weight[0] == "mass":
+        return qty * weight[1] / each_grams
+    if s is not None:
+        for base, one in (("piece", 1.0), ("g", each_grams)):
+            amount = _wanted(qty, item, s, replace(s.conversions, base_unit=base))
+            if amount:
+                return amount / one
+    return _packages_named(qty, item)
 
 
 def _packages_named(qty: float, item: dict) -> float:
@@ -204,7 +224,8 @@ def review(stock: StockService, kroger: Kroger, items: list[dict], list_id: str)
         if g["key"] in picks:
             p = picks[g["key"]]
             gone = {"upc": p["upc"], "description": p["description"], "brand": "", "size": "",
-                    "price": None, "regular_price": None, "image": None, "available": False}
+                    "price": None, "regular_price": None, "by_weight": False, "each_price": None,
+                    "each_pounds": None, "image": None, "available": False}
             return known.get(p["upc"], gone), "picked"
         for upc in scanned[g["key"]]:
             if upc in known and known[upc]["available"]:
@@ -230,20 +251,21 @@ def review(stock: StockService, kroger: Kroger, items: list[dict], list_id: str)
             "sent": g["sent"],
             "product": product,
             "match": source,
-            "quantity": packages(wanted, s, product["size"]) if product else 1,
+            "quantity": packages(wanted, s, product["size"], product["each_pounds"]) if product else 1,
             "list_items": [{"id": i["item"]["id"], "quantity": i["quantity"]} for i in use],
         })
     return out
 
 
-def quantity_for(stock: StockService, items: list[dict], key: str, list_id: str, size: str) -> int:
+def quantity_for(stock: StockService, items: list[dict], key: str, list_id: str, size: str,
+                 each_pounds: float | None = None) -> int:
     """How many packages after swapping to a product of another size."""
     g = next((g for g in _groups(stock, items, list_id) if g["key"] == key), None)
     if g is None:
         return 1
     pending = [i for i in g["items"] if i["pending"]]
     wanted = [(i["left"] if pending else i["quantity"], i["item"]) for i in pending or g["items"]]
-    return packages(wanted, stock.settings(g["food_id"], g["name"]) if g["food_id"] else None, size)
+    return packages(wanted, stock.settings(g["food_id"], g["name"]) if g["food_id"] else None, size, each_pounds)
 
 
 # ---- sending ----------------------------------------------------------------------

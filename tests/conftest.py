@@ -166,11 +166,12 @@ class FakeKroger:
         self.add("0001111000003", "Kroger Diced Tomatoes", "14.5 oz", 0.99)
         self.add("0001111000004", "Bounty Paper Towels", "6 ct", 12.99)
 
-    def add(self, upc, description, size, price, promo=0, curbside=True):
+    def add(self, upc, description, size, price, promo=0, curbside=True, categories=(), **item):
         self.products[upc] = {
             "productId": upc, "upc": upc, "brand": description.split()[0], "description": description,
+            "categories": list(categories),
             "images": [{"perspective": "front", "sizes": [{"size": "small", "url": f"https://img.example/{upc}"}]}],
-            "items": [{"size": size, "price": {"regular": price, "promo": promo},
+            "items": [{"size": size, "price": {"regular": price, "promo": promo, **item.pop("estimates", {})}, **item,
                        "fulfillment": {"curbside": curbside}, "inventory": {"stockLevel": "HIGH"}}],
         }
 

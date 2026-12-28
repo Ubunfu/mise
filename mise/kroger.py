@@ -53,6 +53,65 @@ def upc_from_barcode(code: str) -> str | None:
     return code[:12].zfill(13) if re.fullmatch(r"\d{13}", code or "") else None
 
 
+GRAMS_PER_POUND = 453.592
+
+# What one weighs in grams, for when Kroger doesn't say. Mostly the FDA's typical medium sizes:
+# https://www.fda.gov/food/food-labeling-nutrition/nutrition-information-raw-vegetables (and raw fruits).
+# The first match wins, so the special cases come first; None means don't guess.
+_PRODUCE_GRAMS: list[tuple[str, float | None]] = [
+    (r"green onions?|scallions?|pearl|grape tomato|cherry tomato|cut|chopped|sliced|diced|shredded|baby|mini", None),
+    (r"sweet potato(es)?|yams?", 130),
+    (r"potato(es)?", 148),
+    (r"onions?", 148),
+    (r"tomato(es)?", 148),
+    (r"bell peppers?", 148),
+    (r"carrots?", 78),
+    (r"cucumbers?", 297),
+    (r"zucchini|yellow squash|summer squash", 196),
+    (r"cabbages?", 1008),
+    (r"cauliflower", 594),
+    (r"grapefruits?", 308),
+    (r"tangerines?|mandarins?|clementines?", 109),
+    (r"oranges?", 154),
+    (r"apples?", 242),
+    (r"bananas?", 126),
+    (r"nectarines?", 140),
+    (r"peach(es)?", 147),
+    (r"pears?", 166),
+    (r"plums?", 75),
+    (r"kiwis?|kiwifruits?", 74),
+    (r"lemons?", 58),
+    (r"limes?", 67),
+]
+
+
+def _typical_pounds(p: dict) -> float | None:
+    """The usual weight of one piece of loose produce."""
+    if not any("produce" in str(c).lower() for c in p.get("categories") or []):
+        return None
+    name = (p.get("description") or "").lower()
+    grams = next((g for pattern, g in _PRODUCE_GRAMS if re.search(rf"\b({pattern})\b", name)), None)
+    return grams / GRAMS_PER_POUND if grams else None
+
+
+def _by_weight(p: dict, item: dict, price: float | None, estimate: float | None) -> dict[str, Any]:
+    """How a product priced by the pound works out for one of them.
+
+    Such a product has the price of a pound, but the cart counts pieces: 1 onion, 1 pack of chicken.
+    Kroger's "per unit estimate" is what one costs at its average weight.
+    """
+    estimated = bool(price and estimate and abs(estimate - price) >= 0.01)
+    if not estimated and str(item.get("soldBy") or "").upper() != "WEIGHT":
+        return {"by_weight": False, "each_price": price, "each_pounds": None}
+    a_pound = bool(re.fullmatch(r"(1(\.0+)?\s*)?(lbs?|pounds?)\.?", (item.get("size") or "").strip().lower()))
+    if estimated:
+        pounds = estimate / price if a_pound else None  # type: ignore[operator]
+        return {"by_weight": True, "each_price": estimate, "each_pounds": round(pounds, 3) if pounds else None}
+    pounds = _typical_pounds(p) if a_pound else None
+    return {"by_weight": True, "each_price": round(price * pounds, 2) if price and pounds else None,
+            "each_pounds": round(pounds, 3) if pounds else None}
+
+
 def product_view(p: dict) -> dict[str, Any]:
     """The parts of a Kroger product the Shop screen shows."""
     item = (p.get("items") or [{}])[0]
@@ -66,6 +125,8 @@ def product_view(p: dict) -> dict[str, Any]:
         "size": item.get("size") or "",
         "price": promo or regular,
         "regular_price": regular,
+        **_by_weight(p, item, promo or regular,
+                     price.get("promoPerUnitEstimate" if promo else "regularPerUnitEstimate") or None),
         "image": _image(p),
         "available": bool((item.get("fulfillment") or {}).get("curbside", True))
         and stock_level != "TEMPORARILY_OUT_OF_STOCK",
