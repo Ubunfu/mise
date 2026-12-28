@@ -24,7 +24,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import barcodes, foodtypes, putaway, shop, trim
+from . import barcodes, foodtypes, listedit, putaway, shop, trim
 from . import schemas as api
 from .barcodes import OpenFoodFacts
 from .check import ListItem, check_recipe, pantry_item, recipe_items, shortfall_items
@@ -54,7 +54,8 @@ Calls made from this page change your real pantry.
 # Swagger UI groups operations by tag. Each /api/<first segment> maps to one.
 TAGS = {
     "pantry": "Pantry", "foods": "Pantry", "food-types": "Pantry",
-    "recipes": "Recipes", "shopping-lists": "Recipes", "shopping-list": "Recipes",
+    "recipes": "Recipes",
+    "shopping-lists": "Shopping list", "shopping-list": "Shopping list", "shopping-items": "Shopping list",
     "cooked": "Cooking and put-away", "put-away": "Cooking and put-away",
     "barcodes": "Barcodes",
     "kroger": "Kroger",
@@ -65,6 +66,7 @@ TAGS = {
 TAG_INFO = [
     {"name": "Pantry", "description": "What's in stock and how each food is counted."},
     {"name": "Recipes", "description": "Have-enough checks, and putting shortfalls or single foods on the Mealie shopping list."},
+    {"name": "Shopping list", "description": "Reading and changing Mealie's shopping lists. Mealie holds them; Mise keeps no copy."},
     {"name": "Cooking and put-away", "description": "Taking a recipe out of stock, and putting checked-off shopping away."},
     {"name": "Barcodes", "description": "Decoding photos and remembering which food a barcode is."},
     {"name": "Kroger", "description": "Matching the shopping list to Kroger products and adding them to a pickup cart."},
@@ -184,6 +186,29 @@ class ShortfallBody(BaseModel):
 
 class ListFoodBody(BaseModel):
     shopping_list_id: str | None = None
+
+
+class AddToListBody(BaseModel):
+    text: str = Field("", max_length=300)
+    """What to add, such as "2 lb onions" or "paper towels". With food_id, only the amount."""
+    food_id: str | None = None
+
+
+class EditListItemBody(BaseModel):
+    """Only what's given changes."""
+
+    checked: bool | None = None
+    amount: str | None = Field(None, max_length=100)
+    """Such as "3" or "2 lb". Empty takes the amount off."""
+    note: str | None = Field(None, max_length=500)
+    name: str | None = Field(None, max_length=300)
+    """Only for a line that isn't linked to a food."""
+    list_id: str | None = None
+    """Moves it to this list."""
+
+
+class RestoreBody(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
 
 
 class ListIngredientBody(BaseModel):
@@ -660,6 +685,83 @@ def create_app(
             elif (item.get("note") or "").strip():
                 notes.append(item["note"].strip())
         return {"foods": foods, "notes": notes}
+
+    # Items deleted from Mise lately, as Mealie had them, for Undo.
+    deleted: dict[str, dict] = {}
+
+    def list_change(client: MealieClient, list_id: str, message: str = "", undo: list[str] | None = None) -> dict:
+        return {**listedit.view(stock, client.shopping_items(), list_id), "message": message, "undo": undo or []}
+
+    def take_off(client: MealieClient, items: list[dict]) -> list[str]:
+        if syncer.watching_lists:
+            listedit.bought(stock, [i for i in items if i.get("checked")])
+        client.delete_shopping_items([i["id"] for i in items])
+        for i in items:
+            deleted[i["id"]] = i
+        while len(deleted) > 1000:
+            deleted.pop(next(iter(deleted)))
+        return [i["id"] for i in items]
+
+    @app.get("/api/shopping-lists/suggest", **returns(api.GrocerySuggestions))
+    def list_suggest(user: UserDep, q: Annotated[str, Query(max_length=300)]) -> dict:
+        """Foods matching what's typed so far, with any amount in front of it split off."""
+        client = as_user(user)
+        return {"foods": listedit.suggest(q, client.foods(), client.units()) if len(q.strip()) > 1 else []}
+
+    @app.get("/api/shopping-lists/{list_id}/items", **returns(api.GroceryList))
+    def list_items(user: UserDep, list_id: str) -> dict:
+        return listedit.view(stock, as_user(user).shopping_items(), list_id)
+
+    @app.post("/api/shopping-lists/{list_id}/items", **returns(api.GroceryChange))
+    def list_add(user: UserDep, list_id: str, body: AddToListBody) -> dict:
+        """Add a food, or anything else as a line of text. A food with no amount goes on as what you usually buy."""
+        client = as_user(user)
+        item, text = listedit.new_item(stock, client, list_id, body.text, body.food_id)
+        res = listed(user, client, [ListItem(item, text)])
+        return list_change(client, list_id, f"Added {text}" if res["added"] else f"Added {text} to what was there")
+
+    @app.put("/api/shopping-items/{item_id}", **returns(api.GroceryChange))
+    def list_edit(user: UserDep, item_id: str, body: EditListItemBody) -> dict:
+        """Check an item off, or change its amount, note or list. Returns the list it was on."""
+        client = as_user(user)
+        with syncer.lock:  # so the list watcher doesn't save an older copy over this
+            old = listedit.find(client, item_id)
+            item = listedit.edit(stock, client, old, amount=body.amount, note=body.note, name=body.name,
+                                 list_id=body.list_id, checked=body.checked)
+            client.update_shopping_item(item)
+            if body.checked is not None and syncer.watching_lists:
+                listedit.bought(stock, [item])
+        return list_change(client, old["shoppingListId"])
+
+    @app.delete("/api/shopping-items/{item_id}", **returns(api.GroceryChange))
+    def list_delete(user: UserDep, item_id: str) -> dict:
+        client = as_user(user)
+        with syncer.lock:
+            item = listedit.find(client, item_id)
+            gone = take_off(client, [item])
+        name = (item.get("food") or {}).get("name") or item.get("display") or item.get("note") or "item"
+        return list_change(client, item["shoppingListId"], f"Deleted {name}", gone)
+
+    @app.delete("/api/shopping-lists/{list_id}/checked", **returns(api.GroceryChange))
+    def list_clear_checked(user: UserDep, list_id: str) -> dict:
+        """Delete everything checked off. It still goes to Put away."""
+        client = as_user(user)
+        with syncer.lock:
+            gone = take_off(client, [i for i in client.shopping_items()
+                                     if i.get("checked") and i.get("shoppingListId") == list_id])
+        return list_change(client, list_id, f"Cleared {len(gone)} item{'' if len(gone) == 1 else 's'}", gone)
+
+    @app.post("/api/shopping-lists/{list_id}/restore", **returns(api.GroceryChange))
+    def list_restore(user: UserDep, list_id: str, body: RestoreBody) -> dict:
+        """Undo a delete made in Mise since it last started."""
+        items = [deleted[i] for i in body.ids if i in deleted]
+        if not items:
+            raise StockError("that can't be undone any more")
+        client = as_user(user)
+        put_on_list(client, [listedit.for_restore(i) for i in items])
+        for i in items:
+            deleted.pop(i["id"], None)
+        return list_change(client, list_id)
 
     @app.post("/api/foods/{food_id}/shopping-list", tags=["Recipes"], **returns(api.Listed))
     def list_food(user: UserDep, food_id: str, body: ListFoodBody) -> dict:

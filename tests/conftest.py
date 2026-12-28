@@ -65,6 +65,7 @@ class FakeMealie:
         self.foods = [FLOUR, BUTTER, EGGS, SALT, TOMATOES, CUMIN]  # a fresh list; tests may add to it
         self.timeline: list[dict] = []
         self.items: list[dict] = []
+        self.units: list[dict] = []
         self.household_id = "hh-1"
         self.created_foods: list[dict] = []
 
@@ -81,13 +82,21 @@ class FakeMealie:
             assert 'event_type = "comment"' in request.url.params.get("queryFilter", "")
             items = sorted(self.timeline, key=lambda e: e["createdAt"], reverse=True)
             return httpx.Response(200, json={"items": items})
+        if path == "/households/shopping/items" and request.method == "DELETE":
+            gone = request.url.params.get_list("ids")
+            self.items = [i for i in self.items if i["id"] not in gone]
+            return httpx.Response(200, json={})
         if path == "/households/shopping/items":
             return httpx.Response(200, json={"items": self.items})
-        if path.startswith("/households/shopping/items/") and request.method in ("PUT", "DELETE"):
+        if path == "/units":
+            return httpx.Response(200, json={"items": self.units})
+        if path.startswith("/households/shopping/items/") and request.method in ("GET", "PUT", "DELETE"):
             iid = path.rsplit("/", 1)[-1]
             idx = next((n for n, x in enumerate(self.items) if x["id"] == iid), None)
             if idx is None:
                 return httpx.Response(404, json={"detail": "nf"})
+            if request.method == "GET":
+                return httpx.Response(200, json=self.items[idx])
             if request.method == "DELETE":
                 self.items.pop(idx)
                 return httpx.Response(200, json={})
@@ -122,7 +131,8 @@ class FakeMealie:
             self.posted.append(items)
             created = []
             for i in items:
-                c = {**i, "id": str(uuid.uuid4()), "checked": False, "display": str(i.get("quantity")),
+                c = {**i, "id": i.get("id") or str(uuid.uuid4()), "checked": i.get("checked", False),
+                     "display": str(i.get("quantity")),
                      "recipeReferences": [{**r, "id": str(uuid.uuid4())} for r in i.get("recipeReferences", [])]}
                 self.items.append(c)
                 created.append(c)

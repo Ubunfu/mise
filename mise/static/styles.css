@@ -308,3 +308,18 @@ button.product .link { color: var(--accent); font-weight: 600; white-space: nowr
 a.btn { text-decoration: none; display: inline-block; }
 a.btn.small { padding: 6px 12px; font-size: .88rem; white-space: nowrap; }
 button.link.keep { padding: 8px 6px; font-size: inherit; }
+
+/* List: Mealie's shopping list */
+.list-head { margin-bottom: 8px; }
+.list-head select { flex: 0 1 auto; }
+.grocery > li { padding-top: 6px; padding-bottom: 6px; min-height: 56px; }
+.grocery .name { white-space: normal; overflow-wrap: anywhere; }
+.grocery .row { padding: 6px 0; }
+.grocery .sub { overflow-wrap: anywhere; }
+.grocery .done .row { opacity: .6; }
+.grocery .done .name { text-decoration: line-through; font-weight: 500; }
+.done-tools { margin: 20px 4px 0; }
+.done-tools .section-title { margin: 0; }
+.suggest { margin-bottom: 12px; }
+.suggest > li { padding: 0; }
+.suggest > li > button.row { padding: 12px 14px; }

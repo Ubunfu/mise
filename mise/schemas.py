@@ -298,6 +298,42 @@ class OnTheList(Model):
     notes: list[str] = Field(description="Unchecked items not linked to a food, as written.")
 
 
+class GroceryItem(Model):
+    """One line of a shopping list."""
+
+    id: str
+    name: str = Field(description="The food, or the line as written.")
+    food_id: str | None
+    amount: str = Field(description='"2 lb", "1 box", or empty.')
+    note: str = Field(description="Empty for a line that isn't linked to a food; its text is the name.")
+    checked: bool
+    food_type: str = Field(description="What to group it under.")
+    in_stock: str | None = Field(description='What the pantry has: "have 3 eggs", "have it", "staple", or null.')
+    warning: bool = Field(description="Mise can't convert its unit, so it hasn't been checked against stock.")
+
+
+class GroceryList(Model):
+    items: list[GroceryItem] = Field(description="Still to buy, in food type order.")
+    checked: list[GroceryItem] = Field(description="Checked off, newest first.")
+
+
+class GroceryChange(GroceryList):
+    """The list after a change."""
+
+    message: str = Field(description="What went on, for a toast. Empty if the list shows it well enough.")
+    undo: list[str] = Field(description="Deleted item ids, for the restore call.")
+
+
+class GrocerySuggestion(Model):
+    food_id: str
+    name: str
+    amount: str = Field(description="The amount typed in front of the name.")
+
+
+class GrocerySuggestions(Model):
+    foods: list[GrocerySuggestion]
+
+
 class Shortfall(Model):
     added: int
     updated: int = Field(description="Items Mealie merged into ones already on the list.")

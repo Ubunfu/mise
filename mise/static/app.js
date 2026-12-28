@@ -1277,6 +1277,238 @@ function addShortfall(slug, servings) {
   return toList(`/api/recipes/${encodeURIComponent(slug)}/shortfall`, { servings: servings || null });
 }
 
+// ---- list: Mealie's shopping list ---------------------------------------------------
+
+// items and checked are what Mealie last said. Changes go one at a time, and what comes
+// back is only shown once the last one is done, so quick taps don't flicker.
+const groceries = { listId: null, lists: [], data: null, waiting: 0, seq: 0, queue: Promise.resolve(), sig: "" };
+const CHECKED_SHOWN = 30;
+
+async function renderList() {
+  $("#title").textContent = "List";
+  if (!groceries.data) view.innerHTML = `<p class="empty">Loading…</p>`;
+  try {
+    const res = await api("/api/shopping-lists");
+    groceries.lists = res.lists;
+    const known = (id) => res.lists.some((l) => l.id === id);
+    if (!known(groceries.listId)) {
+      groceries.data = null;
+      groceries.listId = [state.listId, res.default].find(known) || res.lists[0]?.id || null;
+    }
+    if (!groceries.listId) { if (state.tab === "list") view.innerHTML = `<p class="empty">Make a shopping list in Mealie first.</p>`; return; }
+    if (!groceries.waiting) await fetchList();
+  } catch (err) {
+    if (state.tab !== "list") return;
+    view.innerHTML = `<p class="empty">${esc(err.message)}</p><div class="row-actions"><button class="ghost" id="listAgain">Try again</button></div>`;
+    $("#listAgain").addEventListener("click", renderList);
+    return;
+  }
+  if (state.tab !== "list") return;
+  const { lists } = groceries;
+  view.innerHTML = `
+    ${lists.length > 1 ? `<div class="shop-head list-head"><select id="listPick" aria-label="Shopping list">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === groceries.listId ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select></div>` : ""}
+    <form class="search" id="listAdd"><div class="search-field"><input id="addText" placeholder="Add to the list" aria-label="Add to the list"
+      autocomplete="off" enterkeyhint="done" maxlength="300"></div><button type="submit" id="addGo" hidden>Add</button></form>
+    <div id="suggest"></div>
+    <div id="groceries"></div>`;
+  $("#listPick")?.addEventListener("change", (e) => {
+    setList(e.target.value);
+    groceries.data = null;
+    renderList();
+  });
+  mountAdd();
+  $("#groceries").addEventListener("change", (e) => {
+    if (e.target.type === "checkbox") tick(e.target.closest("[data-id]").dataset.id, e.target.checked);
+  });
+  $("#groceries").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-edit]");
+    if (b) return openGrocery(b.dataset.edit);
+    if (e.target.closest("#clearChecked")) clearChecked();
+  });
+  drawList();
+}
+
+// Picking a list here picks it for the whole device: the Shop tab and the add-to-list buttons too.
+function setList(id) {
+  groceries.listId = state.listId = id;
+  save("mise.list", id);
+  if (shop.listId !== id) { shop.listId = id; shop.lines = []; shop.sentMsg = ""; }
+}
+
+async function fetchList() {
+  const seq = ++groceries.seq, id = groceries.listId;
+  const data = await api(`/api/shopping-lists/${encodeURIComponent(id)}/items`);
+  // Something changed or was tapped meanwhile: this answer is already old.
+  if (seq !== groceries.seq || id !== groceries.listId || groceries.waiting) return false;
+  groceries.data = data;
+  return true;
+}
+
+function drawList() {
+  const box = $("#groceries");
+  if (!box || !groceries.data) return;
+  const { items, checked } = groceries.data;
+  const html = [];
+  const types = [...new Set(items.map((i) => i.food_type))];
+  for (const t of types) {
+    html.push(`<div class="section-title">${esc(t)}</div><ul class="list card grocery">${items.filter((i) => i.food_type === t).map(groceryRow).join("")}</ul>`);
+  }
+  if (!items.length) html.push(`<p class="empty">${checked.length ? "All done." : "Nothing on this list."}</p>`);
+  if (checked.length) {
+    const more = checked.length - CHECKED_SHOWN;
+    html.push(`<div class="list-tools done-tools"><span class="section-title">Checked off</span><button class="link" id="clearChecked">Clear</button></div>
+      <ul class="list card grocery">${checked.slice(0, CHECKED_SHOWN).map(groceryRow).join("")}
+      ${more > 0 ? `<li class="muted">and ${more} more</li>` : ""}</ul>`);
+  }
+  const now = html.join("");
+  if (box.innerHTML && groceries.sig === now) return;
+  groceries.sig = now;
+  box.innerHTML = now;
+}
+
+function groceryRow(i) {
+  const sub = [i.amount, i.note].filter(Boolean).join(" · ");
+  return `<li data-id="${esc(i.id)}" class="${i.checked ? "done" : ""}">
+    <label class="tick"><input type="checkbox" ${i.checked ? "checked" : ""} aria-label="Got ${esc(i.name)}"></label>
+    <button class="row" data-edit="${esc(i.id)}"><div class="name">${esc(i.name)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
+      ${i.warning ? `<div class="sub warn">Unit can’t be converted</div>` : ""}</button>
+    ${i.in_stock && !i.checked ? `<span class="pill staple">${esc(i.in_stock)}</span>` : ""}</li>`;
+}
+
+// Make one change, after any before it, and show the list Mealie ends up with.
+function changeList(path, opts, id = groceries.listId) {
+  groceries.waiting++;
+  groceries.seq++;
+  const run = groceries.queue.then(async () => {
+    try {
+      const res = await api(path, opts);
+      groceries.waiting--;
+      onListAt = 0;  // the add-to-list buttons on other tabs should look again
+      if (!groceries.waiting && id === groceries.listId) {
+        groceries.data = { items: res.items, checked: res.checked };
+        drawList();
+      }
+      if (res.message) {
+        toast(res.message, null, res.undo.length ? { label: "Undo", run: () => changeList(
+          `/api/shopping-lists/${encodeURIComponent(id)}/restore`, { method: "POST", body: { ids: res.undo } }, id).catch(() => {}) } : null);
+      }
+      return res;
+    } catch (err) {
+      groceries.waiting--;
+      toast(err.message);
+      if (!groceries.waiting) fetchList().then(() => { groceries.sig = ""; drawList(); }).catch(() => {});
+      throw err;
+    }
+  });
+  groceries.queue = run.catch(() => {});
+  return run;
+}
+
+function tick(id, checked) {
+  const d = groceries.data;
+  const from = checked ? "items" : "checked", to = checked ? "checked" : "items";
+  const item = d[from].find((i) => i.id === id);
+  if (!item) return;
+  // Show it straight away; Mealie's answer settles the order.
+  item.checked = checked;
+  d[from] = d[from].filter((i) => i !== item);
+  const at = d[to].findIndex((i) => i.food_type === item.food_type);
+  d[to].splice(checked ? 0 : at < 0 ? d[to].length : at, 0, item);
+  drawList();
+  changeList(`/api/shopping-items/${encodeURIComponent(id)}`, { method: "PUT", body: { checked } }).catch(() => {});
+}
+
+function clearChecked() {
+  groceries.data.checked = [];
+  drawList();
+  changeList(`/api/shopping-lists/${encodeURIComponent(groceries.listId)}/checked`, { method: "DELETE" }).catch(() => {});
+}
+
+function mountAdd() {
+  const input = $("#addText"), box = $("#suggest"), go = $("#addGo");
+  let timer, asked = 0;
+  const reset = () => { clearTimeout(timer); asked++; box.innerHTML = ""; go.hidden = !input.value.trim(); };
+  const add = async (body) => {
+    const typed = input.value;
+    input.value = "";
+    reset();
+    input.focus();  // usually there's another one to add
+    try { await changeList(`/api/shopping-lists/${encodeURIComponent(groceries.listId)}/items`, { method: "POST", body }); }
+    catch { if (!input.value) { input.value = typed; go.hidden = false; } }
+  };
+  $("#listAdd").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (input.value.trim()) add({ text: input.value.trim() });
+  });
+  input.addEventListener("input", () => {
+    const q = input.value.trim();
+    go.hidden = !q;
+    clearTimeout(timer);
+    if (q.length < 2) return reset();
+    timer = setTimeout(async () => {
+      const n = ++asked;
+      try {
+        const { foods } = await api(`/api/shopping-lists/suggest?q=${encodeURIComponent(q)}`);
+        if (n !== asked) return;
+        box.innerHTML = foods.length ? `<ul class="list card suggest">${foods.map((f, i) => `<li><button class="row" data-s="${i}" type="button">
+          <span class="name">${esc(f.name)}</span>${f.amount ? ` <span class="sub">${esc(f.amount)}</span>` : ""}</button></li>`).join("")}</ul>` : "";
+        box.onclick = (e) => {
+          const b = e.target.closest("[data-s]");
+          if (b) add({ text: foods[Number(b.dataset.s)].amount, food_id: foods[Number(b.dataset.s)].food_id });
+        };
+      } catch { /* typing the whole name still works */ }
+    }, 250);
+  });
+}
+
+function openGrocery(id) {
+  const all = [...groceries.data.items, ...groceries.data.checked];
+  const item = all.find((i) => i.id === id);
+  if (!item) return;
+  $("#toast").hidden = true;  // it would cover the form
+  const { lists } = groceries;
+  openSheet(`<h2>${esc(item.name)}</h2>
+    ${item.in_stock ? `<p class="muted">In the pantry: ${esc(item.in_stock.replace(/^have /, ""))}</p>` : ""}
+    <form id="groceryForm">
+      ${item.food_id ? "" : `<label for="gName">Name</label><input id="gName" value="${esc(item.name)}" required maxlength="300">`}
+      <label for="gAmount">Amount</label><input id="gAmount" value="${esc(item.amount)}" placeholder="2, or 2 lb" autocomplete="off" maxlength="100">
+      ${item.food_id ? `<label for="gNote">Note</label><input id="gNote" value="${esc(item.note)}" maxlength="500">` : ""}
+      ${lists.length > 1 ? `<label for="gList">List</label><select id="gList">${lists.map((l) => `<option value="${esc(l.id)}" ${l.id === groceries.listId ? "selected" : ""}>${esc(l.name)}</option>`).join("")}</select>` : ""}
+      <p class="sub warn" id="gErr"></p>
+      <div class="row-actions"><button type="button" class="ghost danger" id="gDelete">Delete</button><button type="submit">Save</button></div>
+    </form>`, (el) => {
+    $("#gDelete", el).addEventListener("click", () => {
+      closeSheet();
+      changeList(`/api/shopping-items/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+    });
+    $("#groceryForm", el).addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {};
+      const put = (key, sel, was) => { const v = $(sel, el)?.value.trim(); if (v !== undefined && v !== was) body[key] = v; };
+      put("name", "#gName", item.name);
+      put("amount", "#gAmount", item.amount);
+      put("note", "#gNote", item.note);
+      put("list_id", "#gList", groceries.listId);
+      if (!Object.keys(body).length) return closeSheet();
+      const b = $("button[type=submit]", el);
+      b.disabled = true;
+      try {
+        await changeList(`/api/shopping-items/${encodeURIComponent(id)}`, { method: "PUT", body });
+        closeSheet();
+        if (body.list_id) toast(`Moved to ${lists.find((l) => l.id === body.list_id)?.name}`);
+      } catch (err) { $("#toast").hidden = true; $("#gErr", el).textContent = cap(err.message); b.disabled = false; }
+    });
+  });
+}
+
+// Mealie and other phones change the list too.
+async function checkList() {
+  if (document.hidden || state.tab !== "list" || !state.token || !groceries.listId || !$("#groceries") || groceries.waiting) return;
+  try { if (await fetchList()) drawList(); } catch { /* offline: try again next time */ }
+}
+setInterval(checkList, 10_000);
+document.addEventListener("visibilitychange", checkList);
+
 // ---- shop: the shopping list, sent to a Kroger pickup cart ------------------------
 //
 // The tab only shows when Mise has Kroger keys. Kroger's API can add to a cart but not
@@ -1657,6 +1889,7 @@ async function render() {
   document.querySelectorAll("#tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.tab));
   if (state.tab === "pantry") return renderPantry($("#q")?.value || "");
   if (state.tab === "recipes") return renderRecipes();
+  if (state.tab === "list") return renderList();
   if (state.tab === "shop") return renderShop();
   return renderActivity();
 }
@@ -1666,6 +1899,7 @@ const m = location.pathname.match(/^\/check\/([^/]+)/);
 if (m) { state.tab = "recipes"; state.recipe = { slug: decodeURIComponent(m[1]) }; }
 
 if (location.pathname === "/shop") state.tab = "shop";
+if (location.pathname === "/list") state.tab = "list";
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 render();

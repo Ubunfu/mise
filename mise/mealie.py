@@ -139,5 +139,12 @@ class MealieClient:
         """Save an item as read from Mealie, with changes (v3.31: PUT takes ShoppingListItemUpdate)."""
         return self._req("PUT", f"/households/shopping/items/{item['id']}", json=item)
 
+    def shopping_item(self, item_id: str) -> dict:
+        return self._req("GET", f"/households/shopping/items/{item_id}")
+
+    def delete_shopping_items(self, item_ids: list[str]) -> None:
+        for i in range(0, len(item_ids), 50):  # ids go in the address, which can't be endless
+            self._req("DELETE", "/households/shopping/items", params={"ids": item_ids[i:i + 50]})
+
     def delete_shopping_item(self, item_id: str) -> None:
         self._req("DELETE", f"/households/shopping/items/{item_id}")

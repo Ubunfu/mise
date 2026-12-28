@@ -358,5 +358,47 @@
   "request": "DELETE /api/kroger/connection",
   "status": 200,
   "body": "{\"configured\":true,\"connected\":false,\"connected_by\":null,\"store\":{\"id\":\"01400513\",\"name\":\"Kroger - Downtown\",\"address\":\"100 Main St, Cincinnati, OH 45202\"},\"callback_path\":\"/api/kroger/callback\",\"cart_url\":\"https://www.kroger.com/cart\"}"
+ },
+ {
+  "label": "list items",
+  "request": "GET /api/shopping-lists/<id11>/items",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"wire-item\",\"name\":\"paper towels\",\"food_id\":null,\"amount\":\"1\",\"note\":\"\",\"checked\":false,\"food_type\":\"Other\",\"in_stock\":null,\"warning\":false}],\"checked\":[]}"
+ },
+ {
+  "label": "list suggest",
+  "request": "GET /api/shopping-lists/suggest?q=2%20flo",
+  "status": 200,
+  "body": "{\"foods\":[{\"food_id\":\"<id1>\",\"name\":\"Flour\",\"amount\":\"2\"}]}"
+ },
+ {
+  "label": "list add",
+  "request": "POST /api/shopping-lists/<id11>/items",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"<id19>\",\"name\":\"2.0\",\"food_id\":\"<id1>\",\"amount\":\"2\",\"note\":\"\",\"checked\":false,\"food_type\":\"Baking\",\"in_stock\":\"have 2.91 kg\",\"warning\":false},{\"id\":\"wire-item\",\"name\":\"paper towels\",\"food_id\":null,\"amount\":\"1\",\"note\":\"\",\"checked\":false,\"food_type\":\"Other\",\"in_stock\":null,\"warning\":false}],\"checked\":[],\"message\":\"Added Flour (2)\",\"undo\":[]}"
+ },
+ {
+  "label": "list edit",
+  "request": "PUT /api/shopping-items/wire-item",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"<id19>\",\"name\":\"2.0\",\"food_id\":\"<id1>\",\"amount\":\"2\",\"note\":\"\",\"checked\":false,\"food_type\":\"Baking\",\"in_stock\":\"have 2.91 kg\",\"warning\":false}],\"checked\":[{\"id\":\"wire-item\",\"name\":\"paper towels\",\"food_id\":null,\"amount\":\"3\",\"note\":\"\",\"checked\":true,\"food_type\":\"Other\",\"in_stock\":null,\"warning\":false}],\"message\":\"\",\"undo\":[]}"
+ },
+ {
+  "label": "list clear checked",
+  "request": "DELETE /api/shopping-lists/<id11>/checked",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"<id19>\",\"name\":\"2.0\",\"food_id\":\"<id1>\",\"amount\":\"2\",\"note\":\"\",\"checked\":false,\"food_type\":\"Baking\",\"in_stock\":\"have 2.91 kg\",\"warning\":false}],\"checked\":[],\"message\":\"Cleared 1 item\",\"undo\":[\"wire-item\"]}"
+ },
+ {
+  "label": "list restore",
+  "request": "POST /api/shopping-lists/<id11>/restore",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"<id19>\",\"name\":\"2.0\",\"food_id\":\"<id1>\",\"amount\":\"2\",\"note\":\"\",\"checked\":false,\"food_type\":\"Baking\",\"in_stock\":\"have 2.91 kg\",\"warning\":false}],\"checked\":[{\"id\":\"wire-item\",\"name\":\"paper towels\",\"food_id\":null,\"amount\":\"3\",\"note\":\"\",\"checked\":true,\"food_type\":\"Other\",\"in_stock\":null,\"warning\":false}],\"message\":\"\",\"undo\":[]}"
+ },
+ {
+  "label": "list delete",
+  "request": "DELETE /api/shopping-items/wire-item",
+  "status": 200,
+  "body": "{\"items\":[{\"id\":\"<id19>\",\"name\":\"2.0\",\"food_id\":\"<id1>\",\"amount\":\"2\",\"note\":\"\",\"checked\":false,\"food_type\":\"Baking\",\"in_stock\":\"have 2.91 kg\",\"warning\":false}],\"checked\":[],\"message\":\"Deleted 3.0\",\"undo\":[\"wire-item\"]}"
  }
 ]
