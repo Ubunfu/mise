@@ -1,4 +1,5 @@
-# Weekly update pull requests. Minor and patch updates arrive together; major ones get their own.
+# Weekly update pull requests: one for all Python packages, one for minor and patch updates to
+# Actions, and one for each major Actions update.
 version: 2
 updates:
   - package-ecosystem: pip
@@ -9,8 +10,9 @@ updates:
     # sees nothing to do. This raises each minimum to the version the tests just ran against.
     versioning-strategy: increase
     groups:
+      # Not limited by update-types: Dependabot can't tell minor from major for a bare minimum.
       python:
-        update-types: [minor, patch]
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /

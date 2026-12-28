@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v7
         if: steps.update.outputs.latest
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - if: steps.update.outputs.latest
         run: |
           pip install -e ".[dev]"
