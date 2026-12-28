@@ -32,4 +32,6 @@ spec says. If you change a payload on purpose, update the model and re-record wi
 `MISE_RECORD_WIRE=1 pytest tests/test_wire_format.py`.
 
 Swagger UI is served from `mise/static/swagger-ui/` rather than a CDN, so the explorer works on the
-LAN without internet; `scripts/update-swagger-ui.sh <version>` updates it.
+LAN without internet. Dependabot can't see that copy, so the "Update Swagger UI" workflow checks for a
+new release every month and opens a pull request (or run it from the Actions tab). To update by hand:
+`scripts/update-swagger-ui.sh <version>`.
