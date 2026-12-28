@@ -1344,6 +1344,14 @@ function renderKrogerStore() {
 }
 
 const money = (n) => `$${n.toFixed(2)}`;
+// "16 oz · $3.49", or for things priced by weight "$1.29/lb · about $0.42 each".
+const isPound = (p) => /^(1(\.0+)?\s*)?(lbs?|pounds?)\.?$/i.test(p.size.trim());
+const priceText = (p) => {
+  if (p.price == null) return p.size;
+  if (!p.by_weight) return [p.size, money(p.price)].filter(Boolean).join(" · ");
+  const rate = isPound(p) ? `${money(p.price)}/lb` : [p.size, money(p.price)].filter(Boolean).join(" · ");
+  return p.each_price != null ? `${rate} · about ${money(p.each_price)} each` : rate;
+};
 const lineOn = (l) => shop.picks[l.key].on && !!l.product;
 
 // A line starts ticked when there's something new to send and the store has it.
@@ -1438,7 +1446,8 @@ function orderRow(l, i) {
   if (pr && !pr.available) notes.push(`<div class="sub warn">Not available for pickup right now</div>`);
   else if (l.match && l.match !== "picked") notes.push(`<div class="sub warn">${l.match === "scanned" ? "From a barcode you scanned" : "Mise's guess"}
     <button class="link keep" data-keep>Always use this</button></div>`);
-  const size = pr ? [pr.size, pr.price != null ? money(pr.price) : ""].filter(Boolean).join(" · ") : "";
+  if (pr?.by_weight && pr.price != null) notes.push(`<div class="sub">${pr.each_price == null ? "Sold by weight: not in the total"
+    : `Estimate: ${pr.each_pounds ? `${money(pr.price)}/lb, ~${Number(pr.each_pounds.toFixed(2))} lb each` : "sold by weight"}`}</div>`);
   return `<li data-line="${i}">
     <label class="tick"><input type="checkbox" ${lineOn(l) ? "checked" : ""} ${pr ? "" : "disabled"} aria-label="Send ${esc(l.name)}"></label>
     ${pr?.image ? `<img class="thumb" src="${esc(pr.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb"></span>`}
@@ -1447,7 +1456,7 @@ function orderRow(l, i) {
       <div class="sub">List: ${esc(l.list_text)}</div>
       <button class="product" data-swap>${pr ? `${esc(pr.description)} <span class="link">Change</span>` : `<span class="link">Pick a product</span>`}</button>
       ${notes.join("")}
-      ${pr ? `<div class="pkg"><span class="sub">${esc(size)}</span><span class="stepper">
+      ${pr ? `<div class="pkg"><span class="sub">${esc(pr.by_weight && pr.each_price != null ? `~${money(pr.each_price)} each` : priceText(pr))}</span><span class="stepper">
         <button class="icon" data-pkg="-1" aria-label="One less" ${p.qty <= 1 ? "disabled" : ""}>−</button>
         <span class="count" aria-label="How many">${p.qty}</span>
         <button class="icon" data-pkg="1" aria-label="One more">+</button></span></div>` : ""}
@@ -1456,8 +1465,9 @@ function orderRow(l, i) {
 
 function drawTotals() {
   const on = shop.lines.filter(lineOn);
-  const total = on.reduce((sum, l) => sum + (l.product.price || 0) * shop.picks[l.key].qty, 0);
-  $("#ticked").textContent = total ? `About ${money(total)} before tax` : "";
+  const total = on.reduce((sum, l) => sum + (l.product.each_price || 0) * shop.picks[l.key].qty, 0);
+  const unknown = on.filter((l) => l.product.by_weight && l.product.each_price == null).length;
+  $("#ticked").textContent = total ? `About ${money(total)}${unknown ? "" : " before tax"}${unknown ? ` + ${unknown} by weight` : ""}` : "";
   $("#tickAll").textContent = on.length ? "Select none" : "Select all";
   const b = $("#krSend");
   b.disabled = !on.length;
@@ -1495,7 +1505,7 @@ async function sendOrder() {
   }
 }
 
-const productBody = ({ upc, description, size }) => ({ upc, description, size });
+const productBody = ({ upc, description, size, each_pounds }) => ({ upc, description, size, each_pounds });
 
 function openSwap(line, lists) {
   openSheet(`<h2>${esc(line.name)}</h2>
@@ -1513,7 +1523,7 @@ function openSwap(line, lists) {
         box.innerHTML = found.length ? `<ul class="list card">${found.map((p, i) => `<li>
           ${p.image ? `<img class="thumb" src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="thumb"></span>`}
           <button class="row" data-product="${i}"><div class="wrap">${esc(p.description)}</div>
-          <div class="sub">${esc([p.size, p.price != null ? money(p.price) : "", p.available ? "" : "not available for pickup"].filter(Boolean).join(" · "))}</div></button>
+          <div class="sub">${esc([priceText(p), p.available ? "" : "not available for pickup"].filter(Boolean).join(" · "))}</div></button>
           ${p.upc === line.product?.upc ? `<span class="pill have">Current</span>` : ""}</li>`).join("")}</ul>`
           : `<p class="empty">Kroger has nothing for that.</p>`;
       } catch (err) { if (n === asked) box.innerHTML = `<p class="empty">${esc(err.message)}</p>`; }

@@ -250,6 +250,69 @@ def test_packages(settings, qty, unit, note, size, want):
     assert packages([(qty, li)], settings, size) == want
 
 
+# ---- priced by weight ---------------------------------------------------------------
+
+
+ONION = FoodSettings("o", "Onion", "quantity", "piece")
+
+
+def by_weight(kroger_fake, client, q="onions", **item):
+    kroger_fake.add("0000000004093", "Yellow Onions", "1 lb", 1.29, categories=["Produce"], **item)
+    [p] = client.get(f"/api/kroger/products?q={q}").json()["products"]
+    return p
+
+
+def test_kroger_estimates_what_one_costs(client, shopping, kroger_fake):
+    p = by_weight(kroger_fake, client, soldBy="WEIGHT", estimates={"regularPerUnitEstimate": 0.65})
+    assert (p["price"], p["by_weight"], p["each_price"], p["each_pounds"]) == (1.29, True, 0.65, 0.504)
+    p = by_weight(kroger_fake, client, q="yellow", soldBy="WEIGHT", promo=0.99,
+                  estimates={"regularPerUnitEstimate": 0.65, "promoPerUnitEstimate": 0.5})
+    assert (p["price"], p["each_price"]) == (0.99, 0.5)
+
+
+@pytest.mark.parametrize("estimates", [{}, {"regularPerUnitEstimate": 1.29}])
+def test_a_typical_weight_when_kroger_has_no_estimate(client, shopping, kroger_fake, estimates):
+    p = by_weight(kroger_fake, client, soldBy="WEIGHT", estimates=estimates)
+    assert p["by_weight"] and p["each_price"] == 0.42 and p["each_pounds"] == 0.326
+
+
+def test_weight_unknown_or_not_by_weight(client, shopping, kroger_fake):
+    kroger_fake.add("0000000004000", "Dragon fruit", "1 lb", 4.99, categories=["Produce"], soldBy="WEIGHT")
+    [p] = client.get("/api/kroger/products?q=dragon").json()["products"]
+    assert p["by_weight"] and p["each_price"] is None and p["each_pounds"] is None
+    kroger_fake.add("0000000004001", "Strawberries", "1 lb", 3.99, categories=["Produce"], soldBy="UNIT",
+                    estimates={"regularPerUnitEstimate": 3.99})
+    [p] = client.get("/api/kroger/products?q=strawberries").json()["products"]
+    assert not p["by_weight"] and p["each_price"] == 3.99
+
+
+def test_onions_on_the_list_are_counted_not_weighed(client, shopping, fake, kroger_fake):
+    kroger_fake.add("0000000004093", "Yellow Onions", "1 lb", 1.29, categories=["Produce"], soldBy="WEIGHT",
+                    estimates={"regularPerUnitEstimate": 0.65})
+    fake.items = [{"id": "i-onion", "shoppingListId": shopping, "checked": False, "quantity": 5, "note": "onions",
+                   "display": "5 onions"}]
+    [line] = order(client, shopping).values()
+    assert line["quantity"] == 5
+    body = {k: line["product"][k] for k in ("upc", "description", "size", "each_pounds")}
+    r = client.put("/api/kroger/pick", json={"key": line["key"], "product": body, "shopping_list_id": shopping})
+    assert r.json() == {"quantity": 5}
+
+
+@pytest.mark.parametrize("settings, qty, unit, want", [
+    (ONION, 5, None, 5),
+    (ONION, 2, "pound", 4),
+    (ONION, 1, "pound", 2),
+    (CHICKEN, 2, "pound", 4),
+    (CHICKEN, 2, None, 2),
+    (CHICKEN, 3, "cup", 1),
+    (None, 3, None, 3),
+    (None, 24, "ounce", 3),
+])
+def test_pieces_of_half_a_pound(settings, qty, unit, want):
+    li = {"unit": {"name": unit} if unit else None, "note": ""}
+    assert packages([(qty, li)], settings, "1 lb", 0.5) == want
+
+
 @pytest.mark.parametrize("text, want", [
     ("2 cans tomato soup (low salt), for Friday", "tomato soup"),
     ("paper towels", "paper towels"),

@@ -476,6 +476,10 @@ class KrogerProduct(Model):
     size: str = Field(description="As Kroger writes it: \"16 oz\", \"12 ct\".")
     price: float | None = Field(description="Today's price at your store, on sale or not.")
     regular_price: float | None
+    by_weight: bool = Field(description="Priced by weight, so what you pay depends on what the ones you get weigh.")
+    each_price: float | None = Field(
+        description="What one costs. An estimate from the average weight if by_weight, or null if that's unknown.")
+    each_pounds: float | None = Field(description="The average weight of one, for by_weight products.")
     image: str | None
     available: bool = Field(description="In stock for pickup at your store.")
 

@@ -421,6 +421,8 @@ How it works:
 - **Review first.** Each item shows a Kroger product, its price and how many packages cover the
   amount on your list. Untick what you don't want, change the count, or tap *Change* to pick another
   product. Nothing is added until you tap *Add to Kroger cart*.
+- **Sold by weight.** For things priced by the pound, like loose onions, Mise estimates what each one
+  costs from its average weight and marks the price as an estimate. You pay for the actual weight.
 - **Choosing products.** Mise suggests a product from a barcode you've scanned, or else Kroger's
   first search result. *Always use this* or *Change* saves your choice for that food.
 - **After sending.** Items stay unchecked on your list, marked *Sent*, and start unticked so nobody

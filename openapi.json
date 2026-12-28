@@ -3141,6 +3141,35 @@
             ],
             "title": "Regular Price"
           },
+          "by_weight": {
+            "type": "boolean",
+            "title": "By Weight",
+            "description": "Priced by weight, so what you pay depends on what the ones you get weigh."
+          },
+          "each_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each Price",
+            "description": "What one costs. An estimate from the average weight if by_weight, or null if that's unknown."
+          },
+          "each_pounds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each Pounds",
+            "description": "The average weight of one, for by_weight products."
+          },
           "image": {
             "anyOf": [
               {
@@ -3167,6 +3196,9 @@
           "size",
           "price",
           "regular_price",
+          "by_weight",
+          "each_price",
+          "each_pounds",
           "image",
           "available"
         ],
@@ -3190,6 +3222,19 @@
             "maxLength": 100,
             "title": "Size",
             "default": ""
+          },
+          "each_pounds": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Each Pounds"
           }
         },
         "type": "object",

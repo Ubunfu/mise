@@ -208,7 +208,8 @@ class KrogerProductBody(BaseModel):
     upc: str = Field(pattern=r"^\d{13}$")
     description: str = Field("", max_length=300)
     size: str = Field("", max_length=100)
-    """Only for working out how many packages; not saved."""
+    each_pounds: float | None = Field(None, gt=0, le=1000)
+    """Size and weight are only for working out how many to buy; not saved."""
 
 
 class KrogerPickBody(BaseModel):
@@ -813,7 +814,8 @@ def create_app(
         """Use this product for a food from now on."""
         shop.pick(stock, body.key, body.product.model_dump())
         items = as_user(user).shopping_items()
-        return {"quantity": shop.quantity_for(stock, items, body.key, body.shopping_list_id, body.product.size)}
+        return {"quantity": shop.quantity_for(stock, items, body.key, body.shopping_list_id, body.product.size,
+                                              body.product.each_pounds)}
 
     @app.post("/api/kroger/order", **returns(api.KrogerSent))
     def kroger_send(user: UserDep, body: KrogerSendBody) -> dict:
