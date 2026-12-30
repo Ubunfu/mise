@@ -10,7 +10,7 @@ dependencies = [
     "httpx>=0.29.0",
     "zxing-cpp>=3.2.2",
     "pillow>=13.0.0",
-    "paho-mqtt>=2",
+    "paho-mqtt>=2.2.0",
 ]
 
 [project.optional-dependencies]
