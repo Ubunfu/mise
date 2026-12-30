@@ -5,7 +5,7 @@ description = "Pantry quantities for Mealie: stock, enough-or-short per recipe, 
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.168.4",
+    "fastapi>=0.168.5",
     "uvicorn[standard]>=0.58.0",
     "httpx>=0.29.0",
     "zxing-cpp>=3.2.2",
